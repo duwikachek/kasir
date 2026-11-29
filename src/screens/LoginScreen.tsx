@@ -3,8 +3,8 @@ import { useAppStore } from '../context/AppStore';
 import { pingGasBackend } from '../services/api';
 
 export const LoginScreen: React.FC = () => {
-  const { accounts, login, gasUrl, isLiveBackend, isSyncing, updateGasUrl } = useAppStore();
-  const [username, setUsername] = useState('vinay.admin');
+  const { login, gasUrl, isLiveBackend, isSyncing, updateGasUrl } = useAppStore();
+  const [username, setUsername] = useState('');
   const [pin, setPin] = useState('');
   const [showPin, setShowPin] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
@@ -98,36 +98,6 @@ export const LoginScreen: React.FC = () => {
 
       {/* Centered Login Card */}
       <main className="flex flex-col gap-gutter-md my-auto py-gutter-lg">
-        {/* Quick Demo Account Switcher */}
-        <div className="flex flex-col gap-gutter-xs">
-          <span className="font-label text-label-sm text-neutral-70 text-center">
-            Akun Demo Cepat (klik untuk isi):
-          </span>
-          <div className="grid grid-cols-3 gap-gutter-xs">
-            {accounts.map((acc) => {
-              const isSelected = username === acc.username && pin === acc.pin;
-              return (
-                <button
-                  key={acc.id}
-                  type="button"
-                  onClick={() => {
-                    setUsername(acc.username);
-                    setPin(acc.pin);
-                    setErrorMsg(null);
-                  }}
-                  className={`px-gutter-sm py-gutter-xs rounded-DEFAULT border font-label text-label-sm transition-colors duration-state-change ${
-                    isSelected
-                      ? 'bg-primary-container text-on-primary-container border-primary-container'
-                      : 'bg-surface-container-low text-neutral-80 border-neutral-20 hover:bg-surface-container'
-                  }`}
-                >
-                  {acc.name} ({acc.role === 'admin' ? 'Admin' : acc.role === 'atasan' ? 'Atasan' : 'Input'})
-                </button>
-              );
-            })}
-          </div>
-        </div>
-
         <form
           onSubmit={handleSubmit}
           className="flex flex-col gap-gutter-lg p-gutter-lg rounded-md bg-surface-container-low border border-neutral-20"
