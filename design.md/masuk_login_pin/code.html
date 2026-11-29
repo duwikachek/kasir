@@ -1,0 +1,279 @@
+<!DOCTYPE html><html lang="id" class="dark"><head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Masuk — Juara Jualan</title>
+  <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+  <script id="tailwind-config">/** @type {import('tailwindcss').Config} */
+globalThis.tailwind = globalThis.tailwind || {};
+globalThis.tailwind.config = {
+  darkMode: 'class',
+  theme: {
+    extend: {
+      colors: {
+        'primary': '#FFB59A',
+        'on-primary': '#5B1B00',
+        'primary-container': '#FF6B2B',
+        'on-primary-container': '#5C1C00',
+        'secondary': '#FFB59A',
+        'on-secondary': '#591D03',
+        'secondary-container': '#763216',
+        'on-secondary-container': '#FD9D78',
+        'tertiary': '#71D2FF',
+        'on-tertiary': '#003547',
+        'tertiary-container': '#00A5D7',
+        'on-tertiary-container': '#003648',
+        'error': '#FFB4AB',
+        'on-error': '#690005',
+        'error-container': '#93000A',
+        'on-error-container': '#FFDAD6',
+        'background': '#131315',
+        'on-background': '#E5E1E4',
+        'surface': '#131315',
+        'surface-dim': '#131315',
+        'surface-bright': '#39393B',
+        'surface-container-lowest': '#0E0E10',
+        'surface-container-low': '#1B1B1D',
+        'surface-container': '#201F21',
+        'surface-container-high': '#2A2A2C',
+        'surface-container-highest': '#353437',
+        'on-surface': '#E5E1E4',
+        'surface-variant': '#594138',
+        'on-surface-variant': '#E2BFB3',
+        'outline': '#A98A7F',
+        'outline-variant': '#594138',
+        'inverse-surface': '#E5E1E4',
+        'inverse-on-surface': '#303032',
+        'inverse-primary': '#A83900',
+        'shadow': '#000000',
+        'scrim': '#000000',
+        'success': '#4AE176',
+        'on-success': '#003915',
+        'success-container': '#005321',
+        'on-success-container': '#6BFF8F',
+        'warning': '#FFB95F',
+        'on-warning': '#472A00',
+        'warning-container': '#653E00',
+        'on-warning-container': '#FFDDB8',
+        'neutral-20': '#303032',
+        'neutral-30': '#474649',
+        'neutral-50': '#787679',
+        'neutral-70': '#ADAAAD',
+        'neutral-80': '#C8C6C8',
+      },
+      borderRadius: {
+        'sm': '6px',
+        'DEFAULT': '8px',
+        'md': '12px',
+        'lg': '16px',
+        'xl': '20px',
+        'full': '9999px',
+      },
+      spacing: {
+        'gutter-xs': '4px',
+        'gutter-sm': '8px',
+        'gutter-md': '12px',
+        'gutter-lg': '16px',
+        'gutter-xl': '24px',
+        'section': '32px',
+        'page-margin': '16px',
+      },
+      fontFamily: {
+        'display': ['"Red Hat Text"', 'sans-serif'],
+        'headline': ['"Red Hat Text"', 'sans-serif'],
+        'title': ['"Instrument Sans"', 'sans-serif'],
+        'body': ['"Instrument Sans"', 'sans-serif'],
+        'label': ['"Instrument Sans"', 'sans-serif'],
+        'mono': ['"Spline Sans Mono"', 'monospace'],
+      },
+      fontSize: {
+        'display-lg': ['36px', { lineHeight: '42px', letterSpacing: '-0.5px', fontWeight: '700' }],
+        'display-lg-mobile': ['28px', { lineHeight: '34px', letterSpacing: '-0.25px', fontWeight: '700' }],
+        'headline-lg': ['24px', { lineHeight: '30px', letterSpacing: '-0.25px', fontWeight: '700' }],
+        'headline-md': ['20px', { lineHeight: '26px', letterSpacing: '-0.15px', fontWeight: '600' }],
+        'title-lg': ['18px', { lineHeight: '24px', letterSpacing: '0px', fontWeight: '600' }],
+        'title-md': ['16px', { lineHeight: '22px', letterSpacing: '0px', fontWeight: '600' }],
+        'body-lg': ['16px', { lineHeight: '24px', letterSpacing: '0px', fontWeight: '400' }],
+        'body-md': ['14px', { lineHeight: '20px', letterSpacing: '0px', fontWeight: '400' }],
+        'label-lg': ['14px', { lineHeight: '18px', letterSpacing: '0.1px', fontWeight: '600' }],
+        'label-md': ['12px', { lineHeight: '16px', letterSpacing: '0.2px', fontWeight: '600' }],
+        'label-sm': ['11px', { lineHeight: '14px', letterSpacing: '0.3px', fontWeight: '500' }],
+        'mono-lg': ['20px', { lineHeight: '26px', letterSpacing: '-0.2px', fontWeight: '600' }],
+        'mono-md': ['14px', { lineHeight: '20px', letterSpacing: '0px', fontWeight: '500' }],
+        'mono-sm': ['12px', { lineHeight: '16px', letterSpacing: '0px', fontWeight: '500' }],
+      },
+      transitionDuration: {
+        'state-change': '100ms',
+        'surface-enter': '220ms',
+        'surface-exit': '150ms',
+      },
+      transitionDelay: {
+        'state-change': '0ms',
+        'surface-enter': '0ms',
+        'surface-exit': '0ms',
+      },
+      transitionTimingFunction: {
+        'state-change': 'ease-out',
+        'surface-enter': 'cubic-bezier(0.2, 0, 0, 1)',
+        'surface-exit': 'cubic-bezier(0.3, 0, 1, 1)',
+      },
+    },
+  },
+};
+if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
+</script>
+  <link href="https://fonts.googleapis.com/css2?family=Instrument+Sans:wght@400;500;600;700&amp;family=Red+Hat+Text:wght@600;700&amp;family=Spline+Sans+Mono:wght@500;600&amp;display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=block" rel="stylesheet">
+  <style>.material-symbols-outlined, .material-symbols-rounded, .material-symbols-sharp, .material-icons { display: inline-block; width: 1em; height: 1em; line-height: 1 !important; box-sizing: content-box; overflow: hidden; white-space: nowrap; direction: ltr; vertical-align: middle; }</style>
+</head>
+<body class="bg-surface text-on-surface font-body antialiased">
+  <div class="min-h-[884px] flex flex-col justify-between max-w-md mx-auto bg-surface px-page-margin py-gutter-xl" data-stitch-vh="min-h-[884px]===min-h-screen">
+
+    <!-- Brand Header (Auth Framing, no app nav) -->
+    <header class="flex flex-col items-center gap-gutter-sm pt-gutter-lg text-center">
+      <div class="w-12 h-12 rounded-md bg-primary-container flex items-center justify-center text-on-primary-container">
+        <span class="material-symbols-outlined text-headline-lg" style="font-variation-settings: &#39;FILL&#39; 1;" aria-hidden="true">bolt</span>
+      </div>
+      <div class="flex flex-col gap-gutter-xs">
+        <h1 data-design-text-token="headline-lg" class="font-headline text-headline-lg text-on-surface">Juara Jualan</h1>
+        <p data-design-text-token="body-md" class="font-body text-body-md text-neutral-70">Masuk dengan akun &amp; PIN pribadi Anda</p>
+      </div>
+    </header>
+
+    <!-- Centered Login Card -->
+    <main class="flex flex-col gap-gutter-lg my-auto py-gutter-lg">
+      <form id="login-pin-form" class="flex flex-col gap-gutter-lg p-gutter-lg rounded-md bg-surface-container-low border border-neutral-20" onsubmit="return false;">
+
+        <!-- Username Input -->
+        <label data-component-id="input-field-text" data-component-type="input-field" data-component-variant="text" class="flex flex-col gap-gutter-xs w-full">
+          <span data-design-text-token="label-md" class="font-label text-label-md text-on-surface">Username</span>
+          <input type="text" autocomplete="username" placeholder="Ketik username Anda" value="andi.penginput" aria-describedby="username-hint" class="w-full px-gutter-lg py-gutter-md rounded-md bg-surface-container-lowest border border-neutral-20 text-on-surface font-body text-body-md placeholder:text-neutral-50 focus:border-primary-container focus:ring-1 focus:ring-primary-container focus:outline-none transition-colors duration-state-change ease-state-change">
+          <span id="username-hint" data-design-text-token="label-sm" class="font-label text-label-sm text-neutral-70">Hak akses menyesuaikan peran (Admin, Penginput, Atasan)</span>
+        </label>
+
+        <!-- 6-Digit PIN Display -->
+        <div class="flex flex-col gap-gutter-sm">
+          <div class="flex items-center justify-between gap-gutter-xs">
+            <span data-design-text-token="label-md" class="font-label text-label-md text-on-surface">PIN 6 digit</span>
+            <button type="button" id="toggle-pin-visibility" class="inline-flex items-center gap-gutter-xs text-primary font-label text-label-sm hover:underline">
+              <span class="material-symbols-outlined text-body-md" aria-hidden="true">visibility</span>
+              <span data-design-text-token="label-sm" id="toggle-pin-label">Tampilkan</span>
+            </button>
+          </div>
+
+          <div id="pin-slots" class="grid grid-cols-6 gap-gutter-sm" role="group" aria-label="Masukkan 6 digit PIN">
+            <div class="pin-slot h-12 rounded-DEFAULT bg-surface-container-lowest border border-primary-container flex items-center justify-center font-mono text-mono-lg text-on-surface tabular-nums">•</div>
+            <div class="pin-slot h-12 rounded-DEFAULT bg-surface-container-lowest border border-primary-container flex items-center justify-center font-mono text-mono-lg text-on-surface tabular-nums">•</div>
+            <div class="pin-slot h-12 rounded-DEFAULT bg-surface-container-lowest border border-primary-container flex items-center justify-center font-mono text-mono-lg text-on-surface tabular-nums">•</div>
+            <div class="pin-slot h-12 rounded-DEFAULT bg-surface-container-lowest border border-neutral-20 flex items-center justify-center font-mono text-mono-lg text-neutral-50 tabular-nums"></div>
+            <div class="pin-slot h-12 rounded-DEFAULT bg-surface-container-lowest border border-neutral-20 flex items-center justify-center font-mono text-mono-lg text-neutral-50 tabular-nums"></div>
+            <div class="pin-slot h-12 rounded-DEFAULT bg-surface-container-lowest border border-neutral-20 flex items-center justify-center font-mono text-mono-lg text-neutral-50 tabular-nums"></div>
+          </div>
+
+          <div class="flex items-center justify-between gap-gutter-xs">
+            <span data-design-text-token="label-sm" class="font-label text-label-sm text-neutral-70">Maksimal 5 kali percobaan salah</span>
+            <span data-design-text-token="mono-sm" class="font-mono text-mono-sm text-primary tabular-nums" id="pin-count">3/6</span>
+          </div>
+        </div>
+
+        <!-- Tactile Numeric Keypad -->
+        <div class="grid grid-cols-3 gap-gutter-sm" role="group" aria-label="Papan angka PIN">
+          <button type="button" data-digit="1" class="pin-key h-12 rounded-DEFAULT bg-surface-container-high text-on-surface font-mono text-mono-lg hover:bg-surface-container-highest active:scale-95 transition-colors duration-state-change">1</button>
+          <button type="button" data-digit="2" class="pin-key h-12 rounded-DEFAULT bg-surface-container-high text-on-surface font-mono text-mono-lg hover:bg-surface-container-highest active:scale-95 transition-colors duration-state-change">2</button>
+          <button type="button" data-digit="3" class="pin-key h-12 rounded-DEFAULT bg-surface-container-high text-on-surface font-mono text-mono-lg hover:bg-surface-container-highest active:scale-95 transition-colors duration-state-change">3</button>
+          <button type="button" data-digit="4" class="pin-key h-12 rounded-DEFAULT bg-surface-container-high text-on-surface font-mono text-mono-lg hover:bg-surface-container-highest active:scale-95 transition-colors duration-state-change">4</button>
+          <button type="button" data-digit="5" class="pin-key h-12 rounded-DEFAULT bg-surface-container-high text-on-surface font-mono text-mono-lg hover:bg-surface-container-highest active:scale-95 transition-colors duration-state-change">5</button>
+          <button type="button" data-digit="6" class="pin-key h-12 rounded-DEFAULT bg-surface-container-high text-on-surface font-mono text-mono-lg hover:bg-surface-container-highest active:scale-95 transition-colors duration-state-change">6</button>
+          <button type="button" data-digit="7" class="pin-key h-12 rounded-DEFAULT bg-surface-container-high text-on-surface font-mono text-mono-lg hover:bg-surface-container-highest active:scale-95 transition-colors duration-state-change">7</button>
+          <button type="button" data-digit="8" class="pin-key h-12 rounded-DEFAULT bg-surface-container-high text-on-surface font-mono text-mono-lg hover:bg-surface-container-highest active:scale-95 transition-colors duration-state-change">8</button>
+          <button type="button" data-digit="9" class="pin-key h-12 rounded-DEFAULT bg-surface-container-high text-on-surface font-mono text-mono-lg hover:bg-surface-container-highest active:scale-95 transition-colors duration-state-change">9</button>
+          <button type="button" id="pin-clear" class="h-12 rounded-DEFAULT bg-surface-container-lowest border border-neutral-20 text-neutral-70 font-label text-label-md hover:text-on-surface active:scale-95 transition-colors duration-state-change">Hapus</button>
+          <button type="button" data-digit="0" class="pin-key h-12 rounded-DEFAULT bg-surface-container-high text-on-surface font-mono text-mono-lg hover:bg-surface-container-highest active:scale-95 transition-colors duration-state-change">0</button>
+          <button type="button" id="pin-backspace" aria-label="Hapus satu digit" class="h-12 rounded-DEFAULT bg-surface-container-lowest border border-neutral-20 text-on-surface flex items-center justify-center hover:bg-surface-container active:scale-95 transition-colors duration-state-change">
+            <span class="material-symbols-outlined text-title-lg" aria-hidden="true">backspace</span>
+          </button>
+        </div>
+
+        <!-- Primary Submit CTA -->
+        <button data-component-id="button-with-icon" data-component-type="button" data-component-variant="with-icon" type="submit" class="w-full inline-flex items-center justify-center gap-gutter-sm px-gutter-xl py-gutter-lg rounded-md bg-primary-container text-on-primary-container font-label text-label-lg hover:bg-primary active:scale-95 focus-visible:outline focus-visible:outline-2 focus-visible:outline-primary transition-colors duration-state-change ease-state-change">
+          <span class="material-symbols-outlined text-title-lg" aria-hidden="true">login</span>
+          <span data-design-text-token="label-lg">Masuk ke Sesi Aktif</span>
+        </button>
+
+      </form>
+    </main>
+
+    <!-- Footer Note -->
+    <footer class="text-center pb-gutter-sm">
+      <p data-design-text-token="label-sm" class="font-label text-label-sm text-neutral-70">
+        Lupa PIN? Hubungi Admin toko untuk reset akses.
+      </p>
+    </footer>
+
+  </div>
+
+  <script>
+    (function () {
+      var pin = '482';
+      var showPin = false;
+      var slots = document.querySelectorAll('.pin-slot');
+      var countEl = document.getElementById('pin-count');
+      var toggleBtn = document.getElementById('toggle-pin-visibility');
+      var toggleLabel = document.getElementById('toggle-pin-label');
+
+      function renderPin() {
+        slots.forEach(function (slot, idx) {
+          var ch = pin[idx];
+          if (ch) {
+            slot.textContent = showPin ? ch : '•';
+            slot.classList.add('border-primary-container', 'text-on-surface');
+            slot.classList.remove('border-neutral-20', 'text-neutral-50');
+          } else {
+            slot.textContent = '';
+            slot.classList.remove('border-primary-container', 'text-on-surface');
+            slot.classList.add('border-neutral-20', 'text-neutral-50');
+          }
+        });
+        if (countEl) {
+          countEl.textContent = pin.length + '/6';
+        }
+      }
+
+      document.querySelectorAll('.pin-key').forEach(function (btn) {
+        btn.addEventListener('click', function () {
+          if (pin.length < 6) {
+            pin += btn.getAttribute('data-digit') || '';
+            renderPin();
+          }
+        });
+      });
+
+      var backspaceBtn = document.getElementById('pin-backspace');
+      if (backspaceBtn) {
+        backspaceBtn.addEventListener('click', function () {
+          if (pin.length > 0) {
+            pin = pin.slice(0, -1);
+            renderPin();
+          }
+        });
+      }
+
+      var clearBtn = document.getElementById('pin-clear');
+      if (clearBtn) {
+        clearBtn.addEventListener('click', function () {
+          pin = '';
+          renderPin();
+        });
+      }
+
+      if (toggleBtn && toggleLabel) {
+        toggleBtn.addEventListener('click', function () {
+          showPin = !showPin;
+          toggleLabel.textContent = showPin ? 'Sembunyikan' : 'Tampilkan';
+          renderPin();
+        });
+      }
+    })();
+  </script>
+
+
+</body></html>

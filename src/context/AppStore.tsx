@@ -1,0 +1,1035 @@
+import React, { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react';
+import { SEED_ACCOUNTS, SEED_SESSION, SEED_TRANSACTIONS } from '../data/seed';
+import {
+  bootstrapGasBackend,
+  callGasApi,
+  getSavedAuthToken,
+  getSavedGasUrl,
+  loginGasBackend,
+  setSavedAuthToken,
+  setSavedGasUrl,
+} from '../services/api';
+import { runBrowserOcr } from '../services/ocr';
+import {
+  AppRoute,
+  FulfillmentStage,
+  ImageAttachment,
+  ReceiptOcrData,
+  ReportSummary,
+  SalesSession,
+  ShippingType,
+  Transaction,
+  UserAccount,
+} from '../types/sales';
+import { calculateReportSummary, evaluateTransactionRules } from '../utils/calculations';
+
+const STORAGE_KEY = 'juara_jualan_state_v1';
+
+export interface ToastMessage {
+  id: string;
+  type: 'success' | 'warning' | 'error' | 'info';
+  text: string;
+}
+
+export interface CreateTransactionInput {
+  buyerName: string;
+  pairCount: number;
+  shippingType: ShippingType;
+  shippingIncludedAmount: number;
+  shippingSeparateAmount: number;
+  discountAmount: number;
+  paymentProof: ImageAttachment;
+  shoePhotos: ImageAttachment[];
+  shippingProof?: ImageAttachment;
+  clientRequestId?: string;
+}
+
+interface PersistedState {
+  currentUserId: string | null;
+  failedAttempts: Record<string, number>;
+  session: SalesSession;
+  transactions: Transaction[];
+}
+
+interface AppStoreValue {
+  currentUser: UserAccount | null;
+  accounts: UserAccount[];
+  session: SalesSession;
+  transactions: Transaction[];
+  summary: ReportSummary;
+  route: AppRoute;
+  setRoute: (route: AppRoute) => void;
+  ocrActiveCount: number;
+  toasts: ToastMessage[];
+  dismissToast: (id: string) => void;
+  pushToast: (type: ToastMessage['type'], text: string) => void;
+  gasUrl: string;
+  isLiveBackend: boolean;
+  isSyncing: boolean;
+  updateGasUrl: (url: string) => void;
+  refreshFromBackend: () => Promise<void>;
+  login: (username: string, pin: string) => Promise<{ ok: boolean; error?: string }>;
+  logout: () => void;
+  createTransaction: (
+    input: CreateTransactionInput
+  ) => Promise<{ ok: boolean; transaction?: Transaction; error?: string }>;
+  approveCheckedTransaction: (
+    id: string,
+    expectedVersion: number,
+    updates: {
+      nominal: number;
+      transferDateTime: string;
+      sourceBank: string;
+      referenceNumber: string;
+      recipientName?: string;
+    }
+  ) => Promise<{ ok: boolean; error?: string }>;
+  updateTransactionDetails: (
+    id: string,
+    expectedVersion: number,
+    updates: {
+      buyerName: string;
+      pairCount: number;
+      discountAmount: number;
+      shippingIncludedAmount: number;
+      shippingSeparateAmount: number;
+    }
+  ) => Promise<{ ok: boolean; error?: string }>;
+  cancelTransaction: (
+    id: string,
+    expectedVersion: number,
+    reason?: string
+  ) => Promise<{ ok: boolean; error?: string }>;
+  markFundsReceived: (id: string, target: 'main' | 'shipping') => Promise<void>;
+  attachSeparateShippingProof: (
+    id: string,
+    amount: number,
+    proof: ImageAttachment
+  ) => Promise<void>;
+  updateFulfillmentStage: (
+    id: string,
+    stage: FulfillmentStage,
+    trackingNumber?: string
+  ) => Promise<void>;
+  closeSessionAndSaveReport: () => Promise<{ ok: boolean; error?: string; shareUrl?: string }>;
+  resetDemoData: () => void;
+}
+
+const AppStoreContext = createContext<AppStoreValue | null>(null);
+
+function loadInitialState(): PersistedState {
+  try {
+    const raw = localStorage.getItem(STORAGE_KEY);
+    if (raw) {
+      const parsed = JSON.parse(raw) as PersistedState;
+      if (parsed && Array.isArray(parsed.transactions) && parsed.session) {
+        return parsed;
+      }
+    }
+  } catch {
+    // ignore corrupted storage
+  }
+  return {
+    currentUserId: null,
+    failedAttempts: {},
+    session: SEED_SESSION,
+    transactions: SEED_TRANSACTIONS,
+  };
+}
+
+export const AppStoreProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
+  const [initial] = useState<PersistedState>(() => loadInitialState());
+  const [gasUrl, setGasUrlState] = useState<string>(() => getSavedGasUrl());
+  const [authToken, setAuthToken] = useState<string | null>(() => getSavedAuthToken());
+  const [liveUser, setLiveUser] = useState<UserAccount | null>(null);
+  const [currentUserId, setCurrentUserId] = useState<string | null>(initial.currentUserId);
+  const [failedAttempts, setFailedAttempts] = useState<Record<string, number>>(
+    initial.failedAttempts
+  );
+  const [session, setSession] = useState<SalesSession>(initial.session);
+  const [transactions, setTransactions] = useState<Transaction[]>(initial.transactions);
+  const [route, setRoute] = useState<AppRoute>('input');
+  const [toasts, setToasts] = useState<ToastMessage[]>([]);
+  const [isSyncing, setIsSyncing] = useState(false);
+
+  const accounts = SEED_ACCOUNTS;
+  const isLiveBackend = Boolean(gasUrl);
+
+  const currentUser = useMemo(() => {
+    if (isLiveBackend) return liveUser;
+    return accounts.find((a) => a.id === currentUserId) ?? null;
+  }, [accounts, currentUserId, isLiveBackend, liveUser]);
+
+  useEffect(() => {
+    if (currentUser?.role === 'atasan') {
+      setRoute('laporan');
+    }
+  }, [currentUser?.role]);
+
+  useEffect(() => {
+    if (isLiveBackend) return;
+    try {
+      const payload: PersistedState = {
+        currentUserId,
+        failedAttempts,
+        session,
+        transactions,
+      };
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(payload));
+    } catch {
+      // ignore quota exceeded
+    }
+  }, [currentUserId, failedAttempts, isLiveBackend, session, transactions]);
+
+  const dismissToast = useCallback((id: string) => {
+    setToasts((prev) => prev.filter((t) => t.id !== id));
+  }, []);
+
+  const pushToast = useCallback((type: ToastMessage['type'], text: string) => {
+    const id = `toast-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`;
+    setToasts((prev) => [...prev.slice(-2), { id, type, text }]);
+    setTimeout(() => {
+      setToasts((prev) => prev.filter((t) => t.id !== id));
+    }, 3800);
+  }, []);
+
+  const updateGasUrl = useCallback(
+    (url: string) => {
+      const clean = url.trim();
+      setSavedGasUrl(clean);
+      setGasUrlState(clean);
+      setSavedAuthToken(null);
+      setAuthToken(null);
+      setLiveUser(null);
+      setCurrentUserId(null);
+      if (!clean) {
+        setSession(SEED_SESSION);
+        setTransactions(SEED_TRANSACTIONS);
+        pushToast('info', 'Beralih ke Mode Demo Lokal.');
+      } else {
+        pushToast('success', 'URL Google Apps Script disimpan.');
+      }
+    },
+    [pushToast]
+  );
+
+  const refreshFromBackend = useCallback(async () => {
+    if (!gasUrl || !authToken) return;
+    setIsSyncing(true);
+    const res = await bootstrapGasBackend(gasUrl, authToken);
+    setIsSyncing(false);
+    if (!res.ok) {
+      if (res.code === 'UNAUTHORIZED') {
+        setSavedAuthToken(null);
+        setAuthToken(null);
+        setLiveUser(null);
+      }
+      pushToast('error', res.error ?? 'Gagal menyinkronkan data.');
+      return;
+    }
+    if (res.user) setLiveUser(res.user);
+    if (res.session) setSession(res.session);
+    if (res.transactions) setTransactions(res.transactions);
+  }, [authToken, gasUrl, pushToast]);
+
+  // Auto-bootstrap on reload if token exists in live mode
+  useEffect(() => {
+    if (isLiveBackend && authToken && !liveUser) {
+      void refreshFromBackend();
+    }
+  }, [authToken, isLiveBackend, liveUser, refreshFromBackend]);
+
+  const login = useCallback(
+    async (username: string, pin: string): Promise<{ ok: boolean; error?: string }> => {
+      if (isLiveBackend) {
+        setIsSyncing(true);
+        const res = await loginGasBackend(gasUrl, username, pin);
+        if (!res.ok || !res.token || !res.user) {
+          setIsSyncing(false);
+          return { ok: false, error: res.error ?? 'Login gagal.' };
+        }
+        setSavedAuthToken(res.token);
+        setAuthToken(res.token);
+        setLiveUser(res.user);
+        const boot = await bootstrapGasBackend(gasUrl, res.token);
+        setIsSyncing(false);
+        if (boot.ok) {
+          if (boot.session) setSession(boot.session);
+          if (boot.transactions) setTransactions(boot.transactions);
+        }
+        setRoute(res.user.role === 'atasan' ? 'laporan' : 'input');
+        pushToast('success', `Selamat datang, ${res.user.name} (Google Sheets)`);
+        return { ok: true };
+      }
+
+      const normalized = username.trim().toLowerCase();
+      const account = accounts.find((a) => a.username.toLowerCase() === normalized);
+      if (!account || !account.active) {
+        return { ok: false, error: 'Username tidak ditemukan atau nonaktif.' };
+      }
+
+      const attempts = failedAttempts[account.username] ?? 0;
+      if (attempts >= 5) {
+        return {
+          ok: false,
+          error: 'Akun terkunci (5x salah PIN). Hubungi Admin untuk reset.',
+        };
+      }
+
+      if (account.pin !== pin) {
+        const nextAttempts = attempts + 1;
+        setFailedAttempts((prev) => ({ ...prev, [account.username]: nextAttempts }));
+        const remaining = 5 - nextAttempts;
+        return {
+          ok: false,
+          error:
+            remaining > 0
+              ? `PIN salah. Sisa percobaan: ${remaining} kali.`
+              : 'Akun terkunci karena 5 kali salah PIN.',
+        };
+      }
+
+      setFailedAttempts((prev) => ({ ...prev, [account.username]: 0 }));
+      setCurrentUserId(account.id);
+      setRoute(account.role === 'atasan' ? 'laporan' : 'input');
+      pushToast('success', `Selamat datang, ${account.name}`);
+      return { ok: true };
+    },
+    [accounts, failedAttempts, gasUrl, isLiveBackend, pushToast]
+  );
+
+  const logout = useCallback(() => {
+    setSavedAuthToken(null);
+    setAuthToken(null);
+    setLiveUser(null);
+    setCurrentUserId(null);
+    setRoute('input');
+  }, []);
+
+  const processOcrInBackground = useCallback(
+    async (trxId: string, fileName: string, buyerName: string, dataUrl: string) => {
+      const ocrResult: ReceiptOcrData = await runBrowserOcr(fileName, buyerName, dataUrl);
+      const nowIso = new Date().toISOString();
+
+      let computedStatus: Transaction['dataStatus'] = 'Perlu dicek';
+      let computedFlag: string | undefined;
+
+      setTransactions((prev) => {
+        const target = prev.find((t) => t.id === trxId);
+        if (!target || target.dataStatus === 'Dibatalkan') return prev;
+
+        const flagReason = evaluateTransactionRules(
+          {
+            id: target.id,
+            paymentFingerprint: target.paymentProof.fingerprint,
+            referenceNumber: ocrResult.referenceNumber,
+            nominal: ocrResult.nominal,
+            transferDateTime: ocrResult.transferDateTime,
+            recipientName: ocrResult.recipientName,
+            transferStatusText: ocrResult.transferStatusText,
+            shippingType: target.shippingType,
+            shippingIncludedAmount: target.shippingIncludedAmount,
+          },
+          prev
+        );
+
+        computedFlag = flagReason ?? undefined;
+        computedStatus = flagReason ? 'Perlu dicek' : 'Siap';
+
+        return prev.map((t) =>
+          t.id === trxId
+            ? {
+                ...t,
+                updatedAt: nowIso,
+                version: t.version + 1,
+                ocr: ocrResult,
+                dataStatus: computedStatus,
+                flagReason: computedFlag,
+                fulfillmentStage: computedStatus === 'Siap' ? 'Kemas' : 'Hold',
+                history: [
+                  ...t.history,
+                  {
+                    id: `hist-${Date.now()}`,
+                    timestamp: nowIso,
+                    userName: 'Sistem OCR',
+                    action: computedFlag
+                      ? `OCR selesai → Perlu dicek (${computedFlag})`
+                      : 'OCR selesai → Lolos cek (Siap)',
+                    oldValue: 'Diproses',
+                    newValue: computedStatus,
+                  },
+                ],
+              }
+            : t
+        );
+      });
+
+      if (isLiveBackend && authToken) {
+        try {
+          await callGasApi(gasUrl, {
+            action: 'updateOcrAndStatus',
+            token: authToken,
+            id: trxId,
+            ocr: ocrResult,
+            dataStatus: computedStatus,
+            flagReason: computedFlag ?? '',
+          });
+        } catch {
+          // Will remain Diproses in sheet until next manual check/sync
+        }
+      }
+    },
+    [authToken, gasUrl, isLiveBackend]
+  );
+
+  const createTransaction = useCallback(
+    async (
+      input: CreateTransactionInput
+    ): Promise<{ ok: boolean; transaction?: Transaction; error?: string }> => {
+      const user = currentUser ?? accounts[0];
+      const nowIso = new Date().toISOString();
+      const seq = transactions.length + 123;
+      let trxId = `TRX-20261129-${seq}`;
+
+      if (isLiveBackend) {
+        if (!authToken) {
+          return { ok: false, error: 'Sesi login habis. Silakan masuk ulang.' };
+        }
+        try {
+          setIsSyncing(true);
+          const res = await callGasApi<{ ok: boolean; id?: string; error?: string }>(gasUrl, {
+            action: 'createTransaction',
+            token: authToken,
+            sessionId: session.id,
+            clientRequestId: input.clientRequestId,
+            buyerName: input.buyerName.trim(),
+            pairCount: input.pairCount,
+            shippingType: input.shippingType,
+            shippingIncludedAmount:
+              input.shippingType === 'termasuk' ? input.shippingIncludedAmount : 0,
+            shippingSeparateAmount:
+              input.shippingType === 'terpisah' ? input.shippingSeparateAmount : 0,
+            discountAmount: input.discountAmount,
+            paymentProof: input.paymentProof,
+            shoePhotos: input.shoePhotos,
+            shippingProof: input.shippingProof,
+          });
+          setIsSyncing(false);
+          if (!res.ok || !res.id) {
+            return { ok: false, error: res.error ?? 'Gagal menyimpan ke Google Drive & Sheets.' };
+          }
+          trxId = res.id;
+        } catch (err) {
+          setIsSyncing(false);
+          return {
+            ok: false,
+            error:
+              err instanceof Error
+                ? `${err.message} Isian tetap aman, silakan coba kirim ulang.`
+                : 'Koneksi terputus. Silakan coba lagi.',
+          };
+        }
+      }
+
+      const hasShippingProof = input.shippingType === 'terpisah' && Boolean(input.shippingProof);
+      const shippingStatus: Transaction['shippingStatus'] =
+        input.shippingType === 'terpisah'
+          ? hasShippingProof
+            ? 'Lengkap'
+            : 'Ongkir menyusul'
+          : input.shippingType === 'termasuk'
+          ? 'Lengkap'
+          : 'Tidak ada';
+
+      const newTrx: Transaction = {
+        id: trxId,
+        sessionId: session.id,
+        createdAt: nowIso,
+        updatedAt: nowIso,
+        version: 1,
+        operatorId: user.id,
+        operatorName: user.name,
+        buyerName: input.buyerName.trim(),
+        pairCount: input.pairCount,
+        shippingType: input.shippingType,
+        shippingIncludedAmount:
+          input.shippingType === 'termasuk' ? input.shippingIncludedAmount : 0,
+        shippingSeparateAmount:
+          input.shippingType === 'terpisah' ? input.shippingSeparateAmount : 0,
+        shippingStatus,
+        shippingFundsStatus:
+          input.shippingType === 'terpisah' ? 'Belum dicek' : 'Dana sudah masuk',
+        shippingProof: input.shippingProof,
+        discountAmount: input.discountAmount,
+        paymentProof: input.paymentProof,
+        shoePhotos: input.shoePhotos,
+        ocr: {
+          nominal: null,
+          transferDateTime: '',
+          senderName: '',
+          recipientName: '',
+          sourceBank: '',
+          destBank: '',
+          referenceNumber: '',
+          transferStatusText: '',
+        },
+        dataStatus: 'Diproses',
+        fundsStatus: 'Belum dicek',
+        fulfillmentStage: 'Hold',
+        history: [
+          {
+            id: `hist-${Date.now()}`,
+            timestamp: nowIso,
+            userName: user.name,
+            action: 'Transaksi disimpan & masuk antrean OCR',
+          },
+        ],
+      };
+
+      setTransactions((prev) => [newTrx, ...prev]);
+      pushToast('success', `${newTrx.buyerName} tersimpan. OCR membaca di latar belakang.`);
+
+      void processOcrInBackground(
+        newTrx.id,
+        newTrx.paymentProof.name,
+        newTrx.buyerName,
+        newTrx.paymentProof.dataUrl
+      );
+
+      return { ok: true, transaction: newTrx };
+    },
+    [
+      accounts,
+      authToken,
+      currentUser,
+      gasUrl,
+      isLiveBackend,
+      processOcrInBackground,
+      pushToast,
+      session.id,
+      transactions.length,
+    ]
+  );
+
+  const approveCheckedTransaction = useCallback(
+    async (
+      id: string,
+      expectedVersion: number,
+      updates: {
+        nominal: number;
+        transferDateTime: string;
+        sourceBank: string;
+        referenceNumber: string;
+        recipientName?: string;
+      }
+    ): Promise<{ ok: boolean; error?: string }> => {
+      const target = transactions.find((t) => t.id === id);
+      if (!target) return { ok: false, error: 'Transaksi tidak ditemukan.' };
+      if (!updates.nominal || updates.nominal <= 0) {
+        return { ok: false, error: 'Nominal transfer harus lebih dari Rp0.' };
+      }
+
+      if (isLiveBackend && authToken) {
+        try {
+          setIsSyncing(true);
+          const res = await callGasApi(gasUrl, {
+            action: 'approveChecked',
+            token: authToken,
+            id,
+            expectedVersion,
+            ...updates,
+          });
+          setIsSyncing(false);
+          if (!res.ok) return { ok: false, error: res.error ?? 'Gagal menyetujui data.' };
+        } catch (err) {
+          setIsSyncing(false);
+          return { ok: false, error: err instanceof Error ? err.message : 'Koneksi gagal.' };
+        }
+      } else if (target.version !== expectedVersion) {
+        return {
+          ok: false,
+          error: 'Data telah diubah oleh pengguna lain. Muat ulang sebelum menyimpan.',
+        };
+      }
+
+      const nowIso = new Date().toISOString();
+      const user = currentUser ?? accounts[0];
+
+      setTransactions((prev) =>
+        prev.map((t) =>
+          t.id === id
+            ? {
+                ...t,
+                updatedAt: nowIso,
+                version: t.version + 1,
+                ocr: {
+                  ...t.ocr,
+                  nominal: updates.nominal,
+                  transferDateTime: updates.transferDateTime,
+                  sourceBank: updates.sourceBank,
+                  referenceNumber: updates.referenceNumber,
+                  recipientName: updates.recipientName || 'JUARA THRIFT',
+                  transferStatusText: 'Berhasil',
+                },
+                dataStatus: 'Siap',
+                flagReason: undefined,
+                fulfillmentStage: t.shippingStatus === 'Ongkir menyusul' ? 'Hold' : 'Kemas',
+                history: [
+                  ...t.history,
+                  {
+                    id: `hist-${Date.now()}`,
+                    timestamp: nowIso,
+                    userName: user.name,
+                    action: 'Periksa & setujui data → Siap',
+                    oldValue: t.ocr.nominal ? `Rp${t.ocr.nominal}` : 'Kosong',
+                    newValue: `Rp${updates.nominal}`,
+                  },
+                ],
+              }
+            : t
+        )
+      );
+      pushToast('success', `${target.buyerName} disetujui (Siap).`);
+      return { ok: true };
+    },
+    [accounts, authToken, currentUser, gasUrl, isLiveBackend, pushToast, transactions]
+  );
+
+  const updateTransactionDetails = useCallback(
+    async (
+      id: string,
+      expectedVersion: number,
+      updates: {
+        buyerName: string;
+        pairCount: number;
+        discountAmount: number;
+        shippingIncludedAmount: number;
+        shippingSeparateAmount: number;
+      }
+    ): Promise<{ ok: boolean; error?: string }> => {
+      const target = transactions.find((t) => t.id === id);
+      if (!target) return { ok: false, error: 'Transaksi tidak ditemukan.' };
+
+      if (isLiveBackend && authToken) {
+        try {
+          setIsSyncing(true);
+          const res = await callGasApi(gasUrl, {
+            action: 'updateDetails',
+            token: authToken,
+            id,
+            expectedVersion,
+            ...updates,
+          });
+          setIsSyncing(false);
+          if (!res.ok) return { ok: false, error: res.error ?? 'Gagal menyimpan.' };
+        } catch (err) {
+          setIsSyncing(false);
+          return { ok: false, error: err instanceof Error ? err.message : 'Koneksi gagal.' };
+        }
+      } else if (target.version !== expectedVersion) {
+        return {
+          ok: false,
+          error: 'Konflik data: transaksi diubah orang lain. Muat ulang dulu.',
+        };
+      }
+
+      const nowIso = new Date().toISOString();
+      const user = currentUser ?? accounts[0];
+
+      setTransactions((prev) =>
+        prev.map((t) =>
+          t.id === id
+            ? {
+                ...t,
+                updatedAt: nowIso,
+                version: t.version + 1,
+                buyerName: updates.buyerName.trim() || t.buyerName,
+                pairCount: Math.max(1, Math.round(updates.pairCount)),
+                discountAmount: Math.max(0, updates.discountAmount),
+                shippingIncludedAmount:
+                  t.shippingType === 'termasuk' ? Math.max(0, updates.shippingIncludedAmount) : 0,
+                shippingSeparateAmount:
+                  t.shippingType === 'terpisah' ? Math.max(0, updates.shippingSeparateAmount) : 0,
+                history: [
+                  ...t.history,
+                  {
+                    id: `hist-${Date.now()}`,
+                    timestamp: nowIso,
+                    userName: user.name,
+                    action: 'Ubah rincian transaksi',
+                    oldValue: `${t.buyerName} (${t.pairCount} psg)`,
+                    newValue: `${updates.buyerName} (${updates.pairCount} psg)`,
+                  },
+                ],
+              }
+            : t
+        )
+      );
+      pushToast('success', 'Perubahan transaksi disimpan.');
+      return { ok: true };
+    },
+    [accounts, authToken, currentUser, gasUrl, isLiveBackend, pushToast, transactions]
+  );
+
+  const cancelTransaction = useCallback(
+    async (
+      id: string,
+      expectedVersion: number,
+      reason = 'Dibatalkan operator'
+    ): Promise<{ ok: boolean; error?: string }> => {
+      const target = transactions.find((t) => t.id === id);
+      if (!target) return { ok: false, error: 'Transaksi tidak ditemukan.' };
+
+      if (isLiveBackend && authToken) {
+        try {
+          setIsSyncing(true);
+          const res = await callGasApi(gasUrl, {
+            action: 'cancelTransaction',
+            token: authToken,
+            id,
+            expectedVersion,
+            reason,
+          });
+          setIsSyncing(false);
+          if (!res.ok) return { ok: false, error: res.error ?? 'Gagal membatalkan.' };
+        } catch (err) {
+          setIsSyncing(false);
+          return { ok: false, error: err instanceof Error ? err.message : 'Koneksi gagal.' };
+        }
+      } else if (target.version !== expectedVersion) {
+        return { ok: false, error: 'Data berubah. Muat ulang sebelum membatalkan.' };
+      }
+
+      const nowIso = new Date().toISOString();
+      const user = currentUser ?? accounts[0];
+
+      setTransactions((prev) =>
+        prev.map((t) =>
+          t.id === id
+            ? {
+                ...t,
+                updatedAt: nowIso,
+                version: t.version + 1,
+                dataStatus: 'Dibatalkan',
+                fulfillmentStage: 'Selesai',
+                history: [
+                  ...t.history,
+                  {
+                    id: `hist-${Date.now()}`,
+                    timestamp: nowIso,
+                    userName: user.name,
+                    action: `Batalkan transaksi: ${reason}`,
+                    oldValue: t.dataStatus,
+                    newValue: 'Dibatalkan',
+                  },
+                ],
+              }
+            : t
+        )
+      );
+      pushToast('warning', `Transaksi ${target.buyerName} dibatalkan.`);
+      return { ok: true };
+    },
+    [accounts, authToken, currentUser, gasUrl, isLiveBackend, pushToast, transactions]
+  );
+
+  const markFundsReceived = useCallback(
+    async (id: string, targetField: 'main' | 'shipping') => {
+      if (currentUser?.role !== 'admin') {
+        pushToast('error', 'Hanya Admin yang dapat menandai dana masuk.');
+        return;
+      }
+
+      if (isLiveBackend && authToken) {
+        try {
+          setIsSyncing(true);
+          const res = await callGasApi(gasUrl, {
+            action: 'markFunds',
+            token: authToken,
+            id,
+            target: targetField,
+          });
+          setIsSyncing(false);
+          if (!res.ok) {
+            pushToast('error', res.error ?? 'Gagal memperbarui status dana.');
+            return;
+          }
+        } catch (err) {
+          setIsSyncing(false);
+          pushToast('error', err instanceof Error ? err.message : 'Koneksi gagal.');
+          return;
+        }
+      }
+
+      const nowIso = new Date().toISOString();
+      setTransactions((prev) =>
+        prev.map((t) => {
+          if (t.id !== id) return t;
+          const isMain = targetField === 'main';
+          return {
+            ...t,
+            updatedAt: nowIso,
+            version: t.version + 1,
+            fundsStatus: isMain ? 'Dana sudah masuk' : t.fundsStatus,
+            shippingFundsStatus: !isMain ? 'Dana sudah masuk' : t.shippingFundsStatus,
+            history: [
+              ...t.history,
+              {
+                id: `hist-${Date.now()}`,
+                timestamp: nowIso,
+                userName: currentUser.name,
+                action: isMain
+                  ? 'Tandai Dana sudah masuk (pembayaran utama)'
+                  : 'Tandai Dana sudah masuk (ongkir terpisah)',
+                oldValue: 'Belum dicek',
+                newValue: 'Dana sudah masuk',
+              },
+            ],
+          };
+        })
+      );
+      pushToast('success', 'Status dana diperbarui: Dana sudah masuk.');
+    },
+    [authToken, currentUser, gasUrl, isLiveBackend, pushToast]
+  );
+
+  const attachSeparateShippingProof = useCallback(
+    async (id: string, amount: number, proof: ImageAttachment) => {
+      if (isLiveBackend && authToken) {
+        try {
+          setIsSyncing(true);
+          const res = await callGasApi(gasUrl, {
+            action: 'attachShipping',
+            token: authToken,
+            id,
+            amount,
+            proof,
+          });
+          setIsSyncing(false);
+          if (!res.ok) {
+            pushToast('error', res.error ?? 'Gagal mengunggah bukti ongkir.');
+            return;
+          }
+        } catch (err) {
+          setIsSyncing(false);
+          pushToast('error', err instanceof Error ? err.message : 'Koneksi gagal.');
+          return;
+        }
+      }
+
+      const nowIso = new Date().toISOString();
+      const user = currentUser ?? accounts[0];
+      setTransactions((prev) =>
+        prev.map((t) => {
+          if (t.id !== id) return t;
+          return {
+            ...t,
+            updatedAt: nowIso,
+            version: t.version + 1,
+            shippingSeparateAmount: amount,
+            shippingStatus: 'Lengkap',
+            shippingProof: proof,
+            fulfillmentStage: t.dataStatus === 'Siap' ? 'Kemas' : t.fulfillmentStage,
+            history: [
+              ...t.history,
+              {
+                id: `hist-${Date.now()}`,
+                timestamp: nowIso,
+                userName: user.name,
+                action: `Lengkapi bukti ongkir terpisah (Rp${amount})`,
+                oldValue: t.shippingStatus,
+                newValue: 'Lengkap',
+              },
+            ],
+          };
+        })
+      );
+      pushToast('success', 'Bukti ongkir menyusul berhasil ditambahkan.');
+    },
+    [accounts, authToken, currentUser, gasUrl, isLiveBackend, pushToast]
+  );
+
+  const updateFulfillmentStage = useCallback(
+    async (id: string, stage: FulfillmentStage, trackingNumber?: string) => {
+      if (isLiveBackend && authToken) {
+        try {
+          setIsSyncing(true);
+          const res = await callGasApi(gasUrl, {
+            action: 'updateFulfillment',
+            token: authToken,
+            id,
+            stage,
+            trackingNumber,
+          });
+          setIsSyncing(false);
+          if (!res.ok) {
+            pushToast('error', res.error ?? 'Gagal memperbarui pengiriman.');
+            return;
+          }
+        } catch (err) {
+          setIsSyncing(false);
+          pushToast('error', err instanceof Error ? err.message : 'Koneksi gagal.');
+          return;
+        }
+      }
+
+      const nowIso = new Date().toISOString();
+      const user = currentUser ?? accounts[0];
+      setTransactions((prev) =>
+        prev.map((t) =>
+          t.id === id
+            ? {
+                ...t,
+                updatedAt: nowIso,
+                version: t.version + 1,
+                fulfillmentStage: stage,
+                trackingNumber: trackingNumber !== undefined ? trackingNumber : t.trackingNumber,
+                history: [
+                  ...t.history,
+                  {
+                    id: `hist-${Date.now()}`,
+                    timestamp: nowIso,
+                    userName: user.name,
+                    action: `Ubah tahap pengiriman → ${stage}`,
+                    oldValue: t.fulfillmentStage,
+                    newValue: stage,
+                  },
+                ],
+              }
+            : t
+        )
+      );
+      pushToast('info', `Status pengiriman diubah ke ${stage}.`);
+    },
+    [accounts, authToken, currentUser, gasUrl, isLiveBackend, pushToast]
+  );
+
+  const summary = useMemo(
+    () => calculateReportSummary(transactions, accounts),
+    [transactions, accounts]
+  );
+
+  const closeSessionAndSaveReport = useCallback(async (): Promise<{
+    ok: boolean;
+    error?: string;
+    shareUrl?: string;
+  }> => {
+    if (currentUser?.role !== 'admin') {
+      return { ok: false, error: 'Hanya Admin yang berhak menutup penjualan.' };
+    }
+    if (summary.pendingCheckCount > 0 || summary.processingCount > 0) {
+      return {
+        ok: false,
+        error: `Masih ada ${summary.pendingCheckCount + summary.processingCount} transaksi Diproses/Perlu dicek.`,
+      };
+    }
+
+    const nowIso = new Date().toISOString();
+    const nextMinor = session.reportVersions.length;
+    const versionNumber = `v1.${nextMinor}`;
+    const shareUrl = `https://juara.app/l/sesi-${session.number}-${versionNumber.replace('.', '')}`;
+    const readyIds = transactions.filter((t) => t.dataStatus === 'Siap').map((t) => t.id);
+
+    if (isLiveBackend && authToken) {
+      try {
+        setIsSyncing(true);
+        const res = await callGasApi(gasUrl, {
+          action: 'closeSession',
+          token: authToken,
+          versionNumber,
+          transactionIds: readyIds,
+          summary,
+          shareUrl,
+        });
+        setIsSyncing(false);
+        if (!res.ok) return { ok: false, error: res.error ?? 'Gagal menutup sesi.' };
+      } catch (err) {
+        setIsSyncing(false);
+        return { ok: false, error: err instanceof Error ? err.message : 'Koneksi gagal.' };
+      }
+    }
+
+    setSession((prev) => ({
+      ...prev,
+      status: 'Ditutup',
+      closedAt: nowIso,
+      reportVersions: [
+        ...prev.reportVersions,
+        {
+          versionNumber,
+          createdAt: nowIso,
+          createdBy: currentUser.name,
+          summary,
+          transactionIds: readyIds,
+          shareUrl,
+        },
+      ],
+    }));
+
+    pushToast('success', `Sesi #${session.number} ditutup. Rekap ${versionNumber} tersimpan.`);
+    return { ok: true, shareUrl };
+  }, [
+    authToken,
+    currentUser,
+    gasUrl,
+    isLiveBackend,
+    pushToast,
+    session.number,
+    session.reportVersions.length,
+    summary,
+    transactions,
+  ]);
+
+  const resetDemoData = useCallback(() => {
+    localStorage.removeItem(STORAGE_KEY);
+    setSession(SEED_SESSION);
+    setTransactions(SEED_TRANSACTIONS);
+    setFailedAttempts({});
+    pushToast('info', 'Data demo dikembalikan ke kondisi awal.');
+  }, [pushToast]);
+
+  const ocrActiveCount = useMemo(
+    () => transactions.filter((t) => t.dataStatus === 'Diproses').length,
+    [transactions]
+  );
+
+  const value: AppStoreValue = {
+    currentUser,
+    accounts,
+    session,
+    transactions,
+    summary,
+    route,
+    setRoute,
+    ocrActiveCount,
+    toasts,
+    dismissToast,
+    pushToast,
+    gasUrl,
+    isLiveBackend,
+    isSyncing,
+    updateGasUrl,
+    refreshFromBackend,
+    login,
+    logout,
+    createTransaction,
+    approveCheckedTransaction,
+    updateTransactionDetails,
+    cancelTransaction,
+    markFundsReceived,
+    attachSeparateShippingProof,
+    updateFulfillmentStage,
+    closeSessionAndSaveReport,
+    resetDemoData,
+  };
+
+  return <AppStoreContext.Provider value={value}>{children}</AppStoreContext.Provider>;
+};
+
+export function useAppStore(): AppStoreValue {
+  const ctx = useContext(AppStoreContext);
+  if (!ctx) {
+    throw new Error('useAppStore must be used inside AppStoreProvider');
+  }
+  return ctx;
+}

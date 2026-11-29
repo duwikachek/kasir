@@ -1,0 +1,675 @@
+import React, { useRef, useState } from 'react';
+import { Badge } from '../components/Badge';
+import { useAppStore } from '../context/AppStore';
+import { ImageAttachment, ShippingType } from '../types/sales';
+import { computeFileFingerprint } from '../utils/calculations';
+import { compressImageForUpload } from '../utils/imageCompress';
+
+async function fileToAttachment(file: File): Promise<ImageAttachment> {
+  // PRD: sidik file dibuat sebelum kompresi dan tetap disimpan untuk cek ganda
+  const fingerprint = await computeFileFingerprint(file);
+  const dataUrl = await compressImageForUpload(file);
+  return {
+    id: `file-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+    name: file.name,
+    dataUrl,
+    fingerprint,
+    createdAt: new Date().toISOString(),
+  };
+}
+
+function createSampleReceipt(variant: 'normal' | 'buram'): ImageAttachment {
+  const isBuram = variant === 'buram';
+  const amountText = isBuram ? 'Rp ???' : 'Rp175.000';
+  const ref = isBuram ? '' : `BCA${Math.floor(100000 + Math.random() * 899999)}`;
+  const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="320" height="420" viewBox="0 0 320 420">
+    <rect width="320" height="420" fill="#1B1B1D"/>
+    <rect x="20" y="20" width="280" height="380" rx="12" fill="#2A2A2C" stroke="#474649"/>
+    <text x="160" y="68" text-anchor="middle" fill="${isBuram ? '#FFB95F' : '#4AE176'}" font-family="sans-serif" font-size="16" font-weight="bold">${
+      isBuram ? 'GAMBAR BURAM' : 'TRANSFER BERHASIL'
+    }</text>
+    <text x="160" y="100" text-anchor="middle" fill="#ADAAAD" font-family="sans-serif" font-size="13">BCA Mobile</text>
+    <text x="160" y="150" text-anchor="middle" fill="#E5E1E4" font-family="monospace" font-size="26" font-weight="bold">${amountText}</text>
+    <text x="160" y="220" text-anchor="middle" fill="#FFB59A" font-family="monospace" font-size="12">${ref || 'Ref tidak terbaca'}</text>
+  </svg>`;
+  return {
+    id: `sample-pay-${Date.now()}`,
+    name: isBuram ? 'BCA_buram_sample.jpg' : 'BCA_175000_sample.jpg',
+    dataUrl: `data:image/svg+xml;utf8,${encodeURIComponent(svg)}`,
+    fingerprint: `sample-${variant}-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+    createdAt: new Date().toISOString(),
+  };
+}
+
+function createSampleShoe(): ImageAttachment {
+  const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="240" height="240" viewBox="0 0 240 240">
+    <rect width="240" height="240" fill="#201F21"/>
+    <circle cx="120" cy="110" r="64" fill="#FF6B2B" fill-opacity="0.16"/>
+    <path d="M55 135 C75 135 88 100 105 95 C120 90 135 112 162 115 C182 117 192 126 192 140 L52 145 Z" fill="#FF6B2B"/>
+    <rect x="50" y="143" width="144" height="12" rx="4" fill="#E5E1E4"/>
+    <text x="120" y="196" text-anchor="middle" fill="#ADAAAD" font-family="sans-serif" font-size="13" font-weight="600">Thrift Pair</text>
+  </svg>`;
+  return {
+    id: `sample-shoe-${Date.now()}-${Math.random().toString(36).slice(2, 5)}`,
+    name: `sepatu_${Date.now()}.jpg`,
+    dataUrl: `data:image/svg+xml;utf8,${encodeURIComponent(svg)}`,
+    fingerprint: `sample-shoe-${Date.now()}`,
+    createdAt: new Date().toISOString(),
+  };
+}
+
+export const InputScreen: React.FC = () => {
+  const { transactions, session, createTransaction, pushToast } = useAppStore();
+
+  const [paymentProof, setPaymentProof] = useState<ImageAttachment | null>(null);
+  const [buyerName, setBuyerName] = useState('');
+  const [pairCount, setPairCount] = useState(1);
+  const [shoePhotos, setShoePhotos] = useState<ImageAttachment[]>([]);
+  const [shippingType, setShippingType] = useState<ShippingType | null>(null);
+  const [shippingIncluded, setShippingIncluded] = useState('');
+  const [shippingSeparate, setShippingSeparate] = useState('');
+  const [shippingProof, setShippingProof] = useState<ImageAttachment | null>(null);
+  const [discountAmount, setDiscountAmount] = useState('0');
+  const [formError, setFormError] = useState<string | null>(null);
+  const [submitting, setSubmitting] = useState(false);
+  const [clientRequestId, setClientRequestId] = useState(() => `req-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`);
+
+  const paymentInputRef = useRef<HTMLInputElement>(null);
+  const paymentCameraInputRef = useRef<HTMLInputElement>(null);
+  const cameraInputRef = useRef<HTMLInputElement>(null);
+  const galleryInputRef = useRef<HTMLInputElement>(null);
+  const shippingProofRef = useRef<HTMLInputElement>(null);
+
+  const handlePaymentFile = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    const attachment = await fileToAttachment(file);
+    setPaymentProof(attachment);
+    setFormError(null);
+    e.target.value = '';
+  };
+
+  const handleShoeFiles = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const files = Array.from(e.target.files ?? []);
+    if (files.length === 0) return;
+    const attachments = await Promise.all(files.map(fileToAttachment));
+    setShoePhotos((prev) => [...prev, ...attachments]);
+    setFormError(null);
+    e.target.value = '';
+  };
+
+  const handleShippingProofFile = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    const attachment = await fileToAttachment(file);
+    setShippingProof(attachment);
+    setFormError(null);
+    e.target.value = '';
+  };
+
+  const resetForm = () => {
+    setPaymentProof(null);
+    setBuyerName('');
+    setPairCount(1);
+    setShoePhotos([]);
+    setShippingType(null);
+    setShippingIncluded('');
+    setShippingSeparate('');
+    setShippingProof(null);
+    setDiscountAmount('0');
+    setFormError(null);
+    setClientRequestId(`req-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`);
+  };
+
+  const handleSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+
+    if (session.status === 'Ditutup') {
+      pushToast('warning', 'Sesi sudah ditutup. Transaksi baru akan tercatat sebagai koreksi.');
+    }
+
+    if (!paymentProof) {
+      setFormError('Bukti pembayaran wajib diunggah (1 gambar).');
+      return;
+    }
+    if (!buyerName.trim()) {
+      setFormError('Nama pembeli wajib diisi.');
+      return;
+    }
+    if (pairCount < 1) {
+      setFormError('Jumlah sepatu minimal 1 pasang.');
+      return;
+    }
+    if (shoePhotos.length < 1) {
+      setFormError('Foto sepatu terjual wajib minimal 1 foto.');
+      return;
+    }
+    if (!shippingType) {
+      setFormError('Pilih jenis ongkir terlebih dahulu.');
+      return;
+    }
+
+    const incVal = Number(shippingIncluded || 0);
+    if (shippingType === 'termasuk' && incVal <= 0) {
+      setFormError('Nilai ongkir termasuk harus lebih dari Rp0.');
+      return;
+    }
+
+    const sepVal = Number(shippingSeparate || 0);
+    if (shippingType === 'terpisah' && shippingProof && sepVal <= 0) {
+      setFormError('Nominal ongkir terpisah harus lebih dari Rp0 jika bukti diunggah.');
+      return;
+    }
+
+    setSubmitting(true);
+    const res = await createTransaction({
+      buyerName: buyerName.trim(),
+      pairCount,
+      shippingType,
+      shippingIncludedAmount: shippingType === 'termasuk' ? incVal : 0,
+      shippingSeparateAmount: shippingType === 'terpisah' ? sepVal : 0,
+      discountAmount: Math.max(0, Number(discountAmount || 0)),
+      paymentProof,
+      shoePhotos,
+      shippingProof: shippingType === 'terpisah' ? shippingProof ?? undefined : undefined,
+      clientRequestId,
+    });
+    setSubmitting(false);
+
+    if (!res.ok) {
+      // PRD: Jika unggahan gagal, isian tetap ada dan bisa dikirim ulang tanpa membuat transaksi ganda
+      setFormError(res.error ?? 'Gagal menyimpan transaksi. Klik Simpan untuk mencoba lagi.');
+      return;
+    }
+
+    // PRD: Setelah Simpan dan unggahan berhasil, form kosong kembali
+    resetForm();
+  };
+
+  return (
+    <div className="flex flex-col gap-gutter-lg">
+      {/* Page Title & Count */}
+      <div className="flex items-baseline justify-between gap-gutter-sm">
+        <h1 className="font-headline text-headline-lg text-on-surface">Input penjualan</h1>
+        <span className="font-mono text-mono-sm text-primary tabular-nums">
+          {transactions.length} transaksi
+        </span>
+      </div>
+
+      <form onSubmit={handleSubmit} className="flex flex-col gap-gutter-lg" noValidate>
+        {/* 1. Bukti Pembayaran (Wajib, 1 gambar) */}
+        <section
+          aria-labelledby="section-bukti"
+          className="flex flex-col gap-gutter-sm p-gutter-lg rounded-md bg-surface-container-low border border-neutral-20"
+        >
+          <div className="flex items-center justify-between gap-gutter-sm">
+            <h2 id="section-bukti" className="font-title text-title-md text-on-surface">
+              Bukti pembayaran
+            </h2>
+            <span className="font-label text-label-sm text-primary">Wajib · 1 gambar</span>
+          </div>
+
+          <input
+            ref={paymentInputRef}
+            type="file"
+            accept="image/*"
+            className="hidden"
+            onChange={handlePaymentFile}
+          />
+          <input
+            ref={paymentCameraInputRef}
+            type="file"
+            accept="image/*"
+            capture="environment"
+            className="hidden"
+            onChange={handlePaymentFile}
+          />
+
+          {paymentProof ? (
+            <div className="flex items-center gap-gutter-md p-gutter-sm rounded-DEFAULT bg-surface-container-lowest border border-neutral-20">
+              <img
+                src={paymentProof.dataUrl}
+                alt="Pratinjau bukti transfer bank"
+                className="w-16 h-20 object-cover rounded-sm shrink-0 bg-surface-container"
+              />
+              <div className="flex-1 min-w-0 flex flex-col gap-gutter-xs">
+                <div className="flex items-center justify-between gap-gutter-xs">
+                  <span className="font-label text-label-md text-on-surface truncate">
+                    {paymentProof.name}
+                  </span>
+                  <Badge variant="success">Siap unggah</Badge>
+                </div>
+                <span className="font-label text-label-sm text-neutral-70">
+                  OCR membaca otomatis setelah disimpan
+                </span>
+                <div className="flex flex-wrap items-center gap-gutter-xs pt-gutter-xs">
+                  <button
+                    type="button"
+                    onClick={() => paymentCameraInputRef.current?.click()}
+                    className="inline-flex items-center justify-center gap-gutter-xs px-gutter-md py-gutter-xs rounded-DEFAULT bg-surface-container-high text-primary border border-neutral-20 font-label text-label-sm hover:bg-surface-container-highest transition-colors duration-state-change"
+                  >
+                    <span className="material-symbols-outlined text-body-md" aria-hidden="true">
+                      photo_camera
+                    </span>
+                    <span>Foto ulang</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => paymentInputRef.current?.click()}
+                    className="inline-flex items-center justify-center gap-gutter-xs px-gutter-md py-gutter-xs rounded-DEFAULT bg-surface-container-high text-on-surface border border-neutral-20 font-label text-label-sm hover:bg-surface-container-highest transition-colors duration-state-change"
+                  >
+                    <span className="material-symbols-outlined text-body-md" aria-hidden="true">
+                      photo_library
+                    </span>
+                    <span>Ganti galeri</span>
+                  </button>
+                </div>
+              </div>
+            </div>
+          ) : (
+            <div className="flex flex-col gap-gutter-sm">
+              <div className="grid grid-cols-2 gap-gutter-sm">
+                <button
+                  type="button"
+                  onClick={() => paymentCameraInputRef.current?.click()}
+                  className="flex flex-col items-center justify-center gap-gutter-xs py-gutter-lg px-gutter-md rounded-DEFAULT bg-surface-container-lowest border border-dashed border-outline text-primary hover:bg-surface-container transition-colors duration-state-change"
+                >
+                  <span className="material-symbols-outlined text-headline-md" aria-hidden="true">
+                    photo_camera
+                  </span>
+                  <span className="font-label text-label-md text-on-surface">Kamera</span>
+                  <span className="font-label text-label-sm text-neutral-70">Foto langsung</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => paymentInputRef.current?.click()}
+                  className="flex flex-col items-center justify-center gap-gutter-xs py-gutter-lg px-gutter-md rounded-DEFAULT bg-surface-container-lowest border border-dashed border-neutral-30 text-neutral-70 hover:bg-surface-container hover:text-on-surface transition-colors duration-state-change"
+                >
+                  <span className="material-symbols-outlined text-headline-md" aria-hidden="true">
+                    photo_library
+                  </span>
+                  <span className="font-label text-label-md text-on-surface">Galeri</span>
+                  <span className="font-label text-label-sm text-neutral-70">Screenshot / file</span>
+                </button>
+              </div>
+              <div className="grid grid-cols-2 gap-gutter-xs">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setPaymentProof(createSampleReceipt('normal'));
+                    setFormError(null);
+                  }}
+                  className="py-gutter-xs px-gutter-sm rounded-DEFAULT bg-surface-container text-neutral-80 border border-neutral-20 font-label text-label-sm hover:bg-surface-container-high"
+                >
+                  + Contoh Bukti Jelas
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setPaymentProof(createSampleReceipt('buram'));
+                    setFormError(null);
+                  }}
+                  className="py-gutter-xs px-gutter-sm rounded-DEFAULT bg-surface-container text-warning border border-neutral-20 font-label text-label-sm hover:bg-surface-container-high"
+                >
+                  + Contoh Bukti Buram
+                </button>
+              </div>
+            </div>
+          )}
+        </section>
+
+        {/* 2. Nama Pembeli & Jumlah Sepatu */}
+        <section
+          aria-labelledby="section-pembeli"
+          className="flex flex-col gap-gutter-lg p-gutter-lg rounded-md bg-surface-container-low border border-neutral-20"
+        >
+          <h2 id="section-pembeli" className="sr-only">
+            Detail pembeli dan jumlah sepatu
+          </h2>
+
+          <label className="flex flex-col gap-gutter-xs w-full">
+            <div className="flex items-center justify-between gap-gutter-xs">
+              <span className="font-label text-label-md text-on-surface">Nama pembeli</span>
+              <span className="font-label text-label-sm text-primary">Wajib</span>
+            </div>
+            <input
+              type="text"
+              placeholder="Ketik nama pembeli"
+              value={buyerName}
+              onChange={(e) => {
+                setBuyerName(e.target.value);
+                setFormError(null);
+              }}
+              aria-describedby="buyer-name-hint"
+              className="w-full px-gutter-lg py-gutter-md rounded-md bg-surface-container-lowest border border-neutral-20 text-on-surface font-body text-body-md placeholder:text-neutral-50 focus:border-primary-container focus:ring-1 focus:ring-primary-container focus:outline-none transition-colors duration-state-change"
+            />
+            <span id="buyer-name-hint" className="font-label text-label-sm text-neutral-70">
+              Terpisah dari nama pengirim di bukti transfer
+            </span>
+          </label>
+
+          {/* Jumlah sepatu (pasang) */}
+          <div className="flex items-center justify-between gap-gutter-md pt-gutter-sm border-t border-neutral-20">
+            <div className="flex flex-col gap-gutter-xs">
+              <span className="font-label text-label-md text-on-surface">Jumlah sepatu</span>
+              <span className="font-label text-label-sm text-neutral-70">
+                Satuan pasang · Minimal 1
+              </span>
+            </div>
+            <div className="flex items-center gap-gutter-sm bg-surface-container-lowest p-gutter-xs rounded-md border border-neutral-20">
+              <button
+                type="button"
+                onClick={() => setPairCount((c) => Math.max(1, c - 1))}
+                aria-label="Kurangi jumlah sepatu"
+                className="inline-flex items-center justify-center w-9 h-9 rounded-DEFAULT bg-surface-container-high text-on-surface hover:bg-surface-container-highest focus-visible:outline focus-visible:outline-2 focus-visible:outline-primary transition-colors duration-state-change"
+              >
+                <span className="material-symbols-outlined text-title-md" aria-hidden="true">
+                  remove
+                </span>
+              </button>
+              <span className="font-mono text-mono-lg text-on-surface w-8 text-center tabular-nums">
+                {pairCount}
+              </span>
+              <button
+                type="button"
+                onClick={() => setPairCount((c) => c + 1)}
+                aria-label="Tambah jumlah sepatu"
+                className="inline-flex items-center justify-center w-9 h-9 rounded-DEFAULT bg-surface-container-high text-on-surface hover:bg-surface-container-highest focus-visible:outline focus-visible:outline-2 focus-visible:outline-primary transition-colors duration-state-change"
+              >
+                <span className="material-symbols-outlined text-title-md" aria-hidden="true">
+                  add
+                </span>
+              </button>
+            </div>
+          </div>
+        </section>
+
+        {/* 3. Foto Sepatu Terjual (Wajib, minimal 1) */}
+        <section
+          aria-labelledby="section-foto"
+          className="flex flex-col gap-gutter-sm p-gutter-lg rounded-md bg-surface-container-low border border-neutral-20"
+        >
+          <div className="flex items-center justify-between gap-gutter-sm">
+            <h2 id="section-foto" className="font-title text-title-md text-on-surface">
+              Foto sepatu terjual
+            </h2>
+            <span className="font-label text-label-sm text-primary">
+              Min. 1 foto ({shoePhotos.length})
+            </span>
+          </div>
+
+          <input
+            ref={cameraInputRef}
+            type="file"
+            accept="image/*"
+            capture="environment"
+            className="hidden"
+            onChange={handleShoeFiles}
+          />
+          <input
+            ref={galleryInputRef}
+            type="file"
+            accept="image/*"
+            multiple
+            className="hidden"
+            onChange={handleShoeFiles}
+          />
+
+          <div className="grid grid-cols-3 gap-gutter-sm">
+            {shoePhotos.map((photo, idx) => (
+              <div
+                key={photo.id}
+                className="relative aspect-square rounded-DEFAULT overflow-hidden bg-surface-container-lowest border border-neutral-20"
+              >
+                <img
+                  src={photo.dataUrl}
+                  alt={`Foto sepatu terjual ${idx + 1}`}
+                  className="w-full h-full object-cover"
+                />
+                <button
+                  type="button"
+                  onClick={() =>
+                    setShoePhotos((prev) => prev.filter((p) => p.id !== photo.id))
+                  }
+                  aria-label={`Hapus foto sepatu ${idx + 1}`}
+                  className="absolute top-1.5 right-1.5 w-6 h-6 rounded-full bg-surface-container-lowest text-on-surface flex items-center justify-center border border-neutral-20 hover:bg-error-container hover:text-on-error-container transition-colors duration-state-change"
+                >
+                  <span className="material-symbols-outlined text-label-md" aria-hidden="true">
+                    close
+                  </span>
+                </button>
+              </div>
+            ))}
+
+            <button
+              type="button"
+              onClick={() => cameraInputRef.current?.click()}
+              className="aspect-square rounded-DEFAULT bg-surface-container-lowest border border-dashed border-outline flex flex-col items-center justify-center gap-gutter-xs text-primary hover:bg-surface-container transition-colors duration-state-change"
+            >
+              <span className="material-symbols-outlined text-headline-md" aria-hidden="true">
+                add_a_photo
+              </span>
+              <span className="font-label text-label-sm text-on-surface">Kamera</span>
+            </button>
+
+            <button
+              type="button"
+              onClick={() => galleryInputRef.current?.click()}
+              className="aspect-square rounded-DEFAULT bg-surface-container-lowest border border-dashed border-neutral-30 flex flex-col items-center justify-center gap-gutter-xs text-neutral-70 hover:bg-surface-container hover:text-on-surface transition-colors duration-state-change"
+            >
+              <span className="material-symbols-outlined text-headline-md" aria-hidden="true">
+                photo_library
+              </span>
+              <span className="font-label text-label-sm">Galeri</span>
+            </button>
+
+            {shoePhotos.length === 0 && (
+              <button
+                type="button"
+                onClick={() => {
+                  setShoePhotos((prev) => [...prev, createSampleShoe()]);
+                  setFormError(null);
+                }}
+                className="aspect-square rounded-DEFAULT bg-surface-container border border-neutral-20 flex flex-col items-center justify-center gap-gutter-xs text-neutral-80 hover:bg-surface-container-high transition-colors duration-state-change"
+              >
+                <span className="material-symbols-outlined text-headline-md" aria-hidden="true">
+                  auto_awesome
+                </span>
+                <span className="font-label text-label-sm">Contoh Foto</span>
+              </button>
+            )}
+          </div>
+        </section>
+
+        {/* 4. Jenis Ongkir (Wajib, tidak ada pilihan awal sesuai PRD) */}
+        <section
+          aria-labelledby="section-ongkir"
+          className="flex flex-col gap-gutter-md p-gutter-lg rounded-md bg-surface-container-low border border-neutral-20"
+        >
+          <div className="flex items-center justify-between gap-gutter-sm">
+            <h2 id="section-ongkir" className="font-title text-title-md text-on-surface">
+              Jenis ongkir
+            </h2>
+            <span className="font-label text-label-sm text-primary">Wajib dipilih</span>
+          </div>
+
+          <div
+            role="radiogroup"
+            aria-label="Jenis ongkir"
+            className="grid grid-cols-3 gap-gutter-xs p-gutter-xs rounded-md bg-surface-container-lowest border border-neutral-20"
+          >
+            {(
+              [
+                { value: 'termasuk', label: 'Termasuk' },
+                { value: 'terpisah', label: 'Terpisah' },
+                { value: 'tanpa', label: 'Tanpa ongkir' },
+              ] as const
+            ).map((opt) => {
+              const active = shippingType === opt.value;
+              return (
+                <button
+                  key={opt.value}
+                  type="button"
+                  role="radio"
+                  aria-checked={active}
+                  onClick={() => {
+                    setShippingType(opt.value);
+                    setFormError(null);
+                  }}
+                  className={`py-gutter-sm px-gutter-xs rounded-DEFAULT font-label text-label-md text-center transition-colors duration-state-change ${
+                    active
+                      ? 'bg-primary-container text-on-primary-container'
+                      : 'text-neutral-70 hover:text-on-surface'
+                  }`}
+                >
+                  {opt.label}
+                </button>
+              );
+            })}
+          </div>
+
+          {shippingType === 'termasuk' && (
+            <label className="flex flex-col gap-gutter-xs w-full pt-gutter-xs">
+              <span className="font-label text-label-md text-on-surface">
+                Nilai ongkir termasuk (Rp)
+              </span>
+              <input
+                type="number"
+                inputMode="numeric"
+                min={1}
+                placeholder="Contoh: 15000"
+                value={shippingIncluded}
+                onChange={(e) => {
+                  setShippingIncluded(e.target.value);
+                  setFormError(null);
+                }}
+                className="w-full px-gutter-lg py-gutter-md rounded-md bg-surface-container-lowest border border-neutral-20 text-on-surface font-mono text-mono-md tabular-nums placeholder:text-neutral-50 focus:border-primary-container focus:ring-1 focus:ring-primary-container focus:outline-none"
+              />
+              <span className="font-label text-label-sm text-neutral-70">
+                Bagian ongkir di dalam bukti pembayaran (&gt; Rp0)
+              </span>
+            </label>
+          )}
+
+          {shippingType === 'terpisah' && (
+            <div className="flex flex-col gap-gutter-md pt-gutter-xs">
+              <label className="flex flex-col gap-gutter-xs w-full">
+                <span className="font-label text-label-md text-on-surface">
+                  Nominal ongkir terpisah (Rp)
+                </span>
+                <input
+                  type="number"
+                  inputMode="numeric"
+                  min={0}
+                  placeholder="Contoh: 20000 (kosongkan jika menyusul)"
+                  value={shippingSeparate}
+                  onChange={(e) => {
+                    setShippingSeparate(e.target.value);
+                    setFormError(null);
+                  }}
+                  className="w-full px-gutter-lg py-gutter-md rounded-md bg-surface-container-lowest border border-neutral-20 text-on-surface font-mono text-mono-md tabular-nums placeholder:text-neutral-50 focus:border-primary-container focus:ring-1 focus:ring-primary-container focus:outline-none"
+                />
+              </label>
+
+              <input
+                ref={shippingProofRef}
+                type="file"
+                accept="image/*"
+                className="hidden"
+                onChange={handleShippingProofFile}
+              />
+
+              {shippingProof ? (
+                <div className="flex items-center justify-between gap-gutter-sm p-gutter-sm rounded-DEFAULT bg-surface-container-lowest border border-neutral-20">
+                  <span className="font-label text-label-sm text-on-surface truncate">
+                    {shippingProof.name}
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() => setShippingProof(null)}
+                    className="font-label text-label-sm text-error hover:underline shrink-0"
+                  >
+                    Hapus
+                  </button>
+                </div>
+              ) : (
+                <button
+                  type="button"
+                  onClick={() => shippingProofRef.current?.click()}
+                  className="flex items-center justify-center gap-gutter-sm py-gutter-md px-gutter-lg rounded-DEFAULT bg-surface-container-lowest border border-dashed border-outline text-primary font-label text-label-md hover:bg-surface-container transition-colors duration-state-change"
+                >
+                  <span className="material-symbols-outlined text-title-md" aria-hidden="true">
+                    upload_file
+                  </span>
+                  <span>Unggah bukti ongkir (boleh menyusul)</span>
+                </button>
+              )}
+            </div>
+          )}
+        </section>
+
+        {/* 5. Potongan Harga (Opsional, awal Rp0) */}
+        <section
+          aria-labelledby="section-potongan"
+          className="flex flex-col gap-gutter-sm p-gutter-lg rounded-md bg-surface-container-low border border-neutral-20"
+        >
+          <h2 id="section-potongan" className="sr-only">
+            Potongan harga
+          </h2>
+          <label className="flex flex-col gap-gutter-xs w-full">
+            <div className="flex items-center justify-between gap-gutter-xs">
+              <span className="font-label text-label-md text-on-surface">Potongan harga</span>
+              <span className="font-label text-label-sm text-neutral-70">Opsional</span>
+            </div>
+            <div className="relative flex items-center">
+              <span className="absolute left-gutter-lg font-mono text-mono-md text-neutral-70 pointer-events-none">
+                Rp
+              </span>
+              <input
+                type="number"
+                inputMode="numeric"
+                min={0}
+                value={discountAmount}
+                onChange={(e) => setDiscountAmount(e.target.value)}
+                aria-describedby="discount-hint"
+                className="w-full pl-12 pr-gutter-lg py-gutter-md rounded-md bg-surface-container-lowest border border-neutral-20 text-on-surface font-mono text-mono-md tabular-nums focus:border-primary-container focus:ring-1 focus:ring-primary-container focus:outline-none"
+              />
+            </div>
+            <span id="discount-hint" className="font-label text-label-sm text-neutral-70">
+              Hanya dicatat jika nominal transfer sudah dipotong
+            </span>
+          </label>
+        </section>
+
+        {formError && (
+          <div
+            role="alert"
+            className="flex items-center gap-gutter-sm p-gutter-md rounded-md bg-error-container text-on-error-container font-label text-label-md"
+          >
+            <span className="material-symbols-outlined text-title-lg shrink-0" aria-hidden="true">
+              error
+            </span>
+            <span>{formError}</span>
+          </div>
+        )}
+
+        {/* Primary Action: Simpan Transaksi */}
+        <div className="flex flex-col gap-gutter-sm">
+          <button
+            type="submit"
+            disabled={submitting}
+            className="w-full inline-flex items-center justify-center gap-gutter-sm px-gutter-xl py-gutter-lg rounded-md bg-primary-container text-on-primary-container font-label text-label-lg hover:bg-primary active:scale-95 focus-visible:outline focus-visible:outline-2 focus-visible:outline-primary transition-all duration-state-change disabled:opacity-60"
+          >
+            <span className="material-symbols-outlined text-title-lg" aria-hidden="true">
+              check_circle
+            </span>
+            <span>{submitting ? 'Mengunggah & Menyimpan...' : 'Simpan Transaksi'}</span>
+          </button>
+          <p className="font-label text-label-sm text-neutral-70 text-center">
+            Form akan dikosongkan otomatis setelah tersimpan &amp; OCR berjalan di latar belakang.
+          </p>
+        </div>
+      </form>
+    </div>
+  );
+};

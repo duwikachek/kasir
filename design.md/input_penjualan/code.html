@@ -1,0 +1,409 @@
+<!DOCTYPE html><html lang="id" class="dark"><head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Input Penjualan — Juara Jualan</title>
+  <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+  <script id="tailwind-config">/** @type {import('tailwindcss').Config} */
+globalThis.tailwind = globalThis.tailwind || {};
+globalThis.tailwind.config = {
+  darkMode: 'class',
+  theme: {
+    extend: {
+      colors: {
+        'primary': '#FFB59A',
+        'on-primary': '#5B1B00',
+        'primary-container': '#FF6B2B',
+        'on-primary-container': '#5C1C00',
+        'secondary': '#FFB59A',
+        'on-secondary': '#591D03',
+        'secondary-container': '#763216',
+        'on-secondary-container': '#FD9D78',
+        'tertiary': '#71D2FF',
+        'on-tertiary': '#003547',
+        'tertiary-container': '#00A5D7',
+        'on-tertiary-container': '#003648',
+        'error': '#FFB4AB',
+        'on-error': '#690005',
+        'error-container': '#93000A',
+        'on-error-container': '#FFDAD6',
+        'background': '#131315',
+        'on-background': '#E5E1E4',
+        'surface': '#131315',
+        'surface-dim': '#131315',
+        'surface-bright': '#39393B',
+        'surface-container-lowest': '#0E0E10',
+        'surface-container-low': '#1B1B1D',
+        'surface-container': '#201F21',
+        'surface-container-high': '#2A2A2C',
+        'surface-container-highest': '#353437',
+        'on-surface': '#E5E1E4',
+        'surface-variant': '#594138',
+        'on-surface-variant': '#E2BFB3',
+        'outline': '#A98A7F',
+        'outline-variant': '#594138',
+        'inverse-surface': '#E5E1E4',
+        'inverse-on-surface': '#303032',
+        'inverse-primary': '#A83900',
+        'shadow': '#000000',
+        'scrim': '#000000',
+        'success': '#4AE176',
+        'on-success': '#003915',
+        'success-container': '#005321',
+        'on-success-container': '#6BFF8F',
+        'warning': '#FFB95F',
+        'on-warning': '#472A00',
+        'warning-container': '#653E00',
+        'on-warning-container': '#FFDDB8',
+        'neutral-20': '#303032',
+        'neutral-30': '#474649',
+        'neutral-50': '#787679',
+        'neutral-70': '#ADAAAD',
+        'neutral-80': '#C8C6C8',
+      },
+      borderRadius: {
+        'sm': '6px',
+        'DEFAULT': '8px',
+        'md': '12px',
+        'lg': '16px',
+        'xl': '20px',
+        'full': '9999px',
+      },
+      spacing: {
+        'gutter-xs': '4px',
+        'gutter-sm': '8px',
+        'gutter-md': '12px',
+        'gutter-lg': '16px',
+        'gutter-xl': '24px',
+        'section': '32px',
+        'page-margin': '16px',
+      },
+      fontFamily: {
+        'display': ['"Red Hat Text"', 'sans-serif'],
+        'headline': ['"Red Hat Text"', 'sans-serif'],
+        'title': ['"Instrument Sans"', 'sans-serif'],
+        'body': ['"Instrument Sans"', 'sans-serif'],
+        'label': ['"Instrument Sans"', 'sans-serif'],
+        'mono': ['"Spline Sans Mono"', 'monospace'],
+      },
+      fontSize: {
+        'display-lg': ['36px', { lineHeight: '42px', letterSpacing: '-0.5px', fontWeight: '700' }],
+        'display-lg-mobile': ['28px', { lineHeight: '34px', letterSpacing: '-0.25px', fontWeight: '700' }],
+        'headline-lg': ['24px', { lineHeight: '30px', letterSpacing: '-0.25px', fontWeight: '700' }],
+        'headline-md': ['20px', { lineHeight: '26px', letterSpacing: '-0.15px', fontWeight: '600' }],
+        'title-lg': ['18px', { lineHeight: '24px', letterSpacing: '0px', fontWeight: '600' }],
+        'title-md': ['16px', { lineHeight: '22px', letterSpacing: '0px', fontWeight: '600' }],
+        'body-lg': ['16px', { lineHeight: '24px', letterSpacing: '0px', fontWeight: '400' }],
+        'body-md': ['14px', { lineHeight: '20px', letterSpacing: '0px', fontWeight: '400' }],
+        'label-lg': ['14px', { lineHeight: '18px', letterSpacing: '0.1px', fontWeight: '600' }],
+        'label-md': ['12px', { lineHeight: '16px', letterSpacing: '0.2px', fontWeight: '600' }],
+        'label-sm': ['11px', { lineHeight: '14px', letterSpacing: '0.3px', fontWeight: '500' }],
+        'mono-lg': ['20px', { lineHeight: '26px', letterSpacing: '-0.2px', fontWeight: '600' }],
+        'mono-md': ['14px', { lineHeight: '20px', letterSpacing: '0px', fontWeight: '500' }],
+        'mono-sm': ['12px', { lineHeight: '16px', letterSpacing: '0px', fontWeight: '500' }],
+      },
+      transitionDuration: {
+        'state-change': '100ms',
+        'surface-enter': '220ms',
+        'surface-exit': '150ms',
+      },
+      transitionDelay: {
+        'state-change': '0ms',
+        'surface-enter': '0ms',
+        'surface-exit': '0ms',
+      },
+      transitionTimingFunction: {
+        'state-change': 'ease-out',
+        'surface-enter': 'cubic-bezier(0.2, 0, 0, 1)',
+        'surface-exit': 'cubic-bezier(0.3, 0, 1, 1)',
+      },
+    },
+  },
+};
+if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
+</script>
+  <link href="https://fonts.googleapis.com/css2?family=Instrument+Sans:wght@400;500;600;700&amp;family=Red+Hat+Text:wght@600;700&amp;family=Spline+Sans+Mono:wght@500;600&amp;display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=block" rel="stylesheet">
+  <style>.material-symbols-outlined, .material-symbols-rounded, .material-symbols-sharp, .material-icons { display: inline-block; width: 1em; height: 1em; line-height: 1 !important; box-sizing: content-box; overflow: hidden; white-space: nowrap; direction: ltr; vertical-align: middle; }</style>
+</head>
+<body class="bg-surface text-on-surface font-body antialiased">
+  <div class="min-h-[884px] flex flex-col max-w-md mx-auto bg-surface" data-stitch-vh="min-h-[884px]===min-h-screen">
+
+    <!-- Shared App Header -->
+    <header class="sticky top-0 z-30 bg-surface-container-lowest border-b border-neutral-20 px-page-margin py-gutter-md">
+      <div class="flex items-center justify-between gap-gutter-sm">
+        <div class="flex items-center gap-gutter-sm">
+          <div class="w-8 h-8 rounded-DEFAULT bg-primary-container flex items-center justify-center text-on-primary-container">
+            <span class="material-symbols-outlined text-title-lg" style="font-variation-settings: &#39;FILL&#39; 1;" aria-hidden="true">bolt</span>
+          </div>
+          <div class="flex flex-col">
+            <span data-design-text-token="title-md" class="font-headline text-title-md text-on-surface leading-tight">Juara Jualan</span>
+            <span data-design-text-token="label-sm" class="font-label text-label-sm text-neutral-70">Sesi #14 · Andi</span>
+          </div>
+        </div>
+        <div class="flex items-center gap-gutter-xs px-gutter-sm py-gutter-xs rounded-full bg-surface-container border border-neutral-20">
+          <span data-component-id="badge-dot" data-component-type="badge" data-component-variant="dot" role="status" aria-label="OCR aktif" class="inline-block w-2 h-2 rounded-full bg-success"></span>
+          <span data-design-text-token="label-sm" class="font-label text-label-sm text-on-surface">OCR Siap</span>
+        </div>
+      </div>
+    </header>
+
+    <!-- Main Form Content -->
+    <main class="flex-1 px-page-margin pt-gutter-lg pb-28 flex flex-col gap-gutter-lg">
+      <!-- Page Title & Target Speed Context -->
+      <div class="flex items-baseline justify-between gap-gutter-sm">
+        <h1 data-design-text-token="headline-lg" class="font-headline text-headline-lg text-on-surface">Input penjualan</h1>
+        <span data-design-text-token="mono-sm" class="font-mono text-mono-sm text-primary tabular-nums">128 transaksi</span>
+      </div>
+
+      <form id="sales-input-form" class="flex flex-col gap-gutter-lg" onsubmit="return false;">
+
+        <!-- 1. Bukti Pembayaran (Wajib, 1 gambar) -->
+        <section aria-labelledby="section-bukti" class="flex flex-col gap-gutter-sm p-gutter-lg rounded-md bg-surface-container-low border border-neutral-20">
+          <div class="flex items-center justify-between gap-gutter-sm">
+            <h2 id="section-bukti" data-design-text-token="title-md" class="font-title text-title-md text-on-surface">Bukti pembayaran</h2>
+            <span data-design-text-token="label-sm" class="font-label text-label-sm text-primary">Wajib · 1 gambar</span>
+          </div>
+
+          <div class="flex items-center gap-gutter-md p-gutter-sm rounded-DEFAULT bg-surface-container-lowest border border-neutral-20">
+            <img src="https://lh3.googleusercontent.com/aida/ALJJyrA60vDU0fxoEj3ZLPh-UtwuyQTfvvs9eY3zkzHgDAV3GvzA-YRFYioR-r3tUTB2fX-0J9zu-16qVvZPXklO5p7uaP4ud0B-yG1JBPHbxEVLT5tqxPn5lATOww7Lf7pKlYkep8b1YtRCh4pp05SEHTt5zPYEbOHIoWhXKSofm4Icz4OPjQ5I_bhsSoUwGnIvod8Z3q3BmtgfBrnQm-b9Uyyo17E9mvl9_ql2o3QV5oDJUaLemKds9wm9VYj7" alt="Pratinjau bukti transfer bank" class="w-16 h-20 object-cover rounded-sm shrink-0 bg-surface-container">
+            <div class="flex-1 min-w-0 flex flex-col gap-gutter-xs">
+              <div class="flex items-center justify-between gap-gutter-xs">
+                <span data-design-text-token="label-md" class="font-label text-label-md text-on-surface truncate">BCA_29Nov_1422.jpg</span>
+                <span data-component-id="badge-success" data-component-type="badge" data-component-variant="success" role="status" class="inline-flex items-center gap-gutter-xs px-gutter-sm py-gutter-xs rounded-full bg-success-container text-on-success-container font-label text-label-sm shrink-0">
+                  <span data-design-text-token="label-sm">Terunggah</span>
+                </span>
+              </div>
+              <span data-design-text-token="label-sm" class="font-label text-label-sm text-neutral-70">OCR membaca otomatis setelah disimpan</span>
+              <div class="flex items-center gap-gutter-sm pt-gutter-xs">
+                <button data-component-id="button-secondary" data-component-type="button" data-component-variant="secondary" type="button" class="inline-flex items-center justify-center gap-gutter-xs px-gutter-md py-gutter-xs rounded-DEFAULT bg-surface-container-high text-on-surface border border-neutral-20 font-label text-label-sm hover:bg-surface-container-highest transition-colors duration-state-change">
+                  <span class="material-symbols-outlined text-body-md" aria-hidden="true">swap_horiz</span>
+                  <span data-design-text-token="label-sm">Ganti gambar</span>
+                </button>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <!-- 2. Nama Pembeli & Jumlah Sepatu -->
+        <section aria-labelledby="section-pembeli" class="flex flex-col gap-gutter-lg p-gutter-lg rounded-md bg-surface-container-low border border-neutral-20">
+          <h2 id="section-pembeli" class="sr-only">Detail pembeli dan jumlah sepatu</h2>
+
+          <!-- COMPONENT: input-field-text -->
+          <label data-component-id="input-field-text" data-component-type="input-field" data-component-variant="text" class="flex flex-col gap-gutter-xs w-full">
+            <div class="flex items-center justify-between gap-gutter-xs">
+              <span data-design-text-token="label-md" class="font-label text-label-md text-on-surface">Nama pembeli</span>
+              <span data-design-text-token="label-sm" class="font-label text-label-sm text-primary">Wajib</span>
+            </div>
+            <input type="text" placeholder="Ketik nama pembeli" value="Rizky Pratama" aria-describedby="buyer-name-hint" class="w-full px-gutter-lg py-gutter-md rounded-md bg-surface-container-lowest border border-neutral-20 text-on-surface font-body text-body-md placeholder:text-neutral-50 focus:border-primary-container focus:ring-1 focus:ring-primary-container focus:outline-none transition-colors duration-state-change ease-state-change">
+            <span id="buyer-name-hint" data-design-text-token="label-sm" class="font-label text-label-sm text-neutral-70">Terpisah dari nama pengirim di bukti transfer</span>
+          </label>
+
+          <!-- Jumlah sepatu (pasang) -->
+          <div class="flex items-center justify-between gap-gutter-md pt-gutter-sm border-t border-neutral-20">
+            <div class="flex flex-col gap-gutter-xs">
+              <span data-design-text-token="label-md" class="font-label text-label-md text-on-surface">Jumlah sepatu</span>
+              <span data-design-text-token="label-sm" class="font-label text-label-sm text-neutral-70">Satuan pasang · Minimal 1</span>
+            </div>
+            <div class="flex items-center gap-gutter-sm bg-surface-container-lowest p-gutter-xs rounded-md border border-neutral-20">
+              <button data-component-id="button-icon" data-component-type="button" data-component-variant="icon" type="button" id="qty-minus" aria-label="Kurangi jumlah sepatu" class="inline-flex items-center justify-center w-9 h-9 rounded-DEFAULT bg-surface-container-high text-on-surface hover:bg-surface-container-highest focus-visible:outline focus-visible:outline-2 focus-visible:outline-primary transition-colors duration-state-change">
+                <span class="material-symbols-outlined text-title-md" aria-hidden="true">remove</span>
+              </button>
+              <span id="qty-value" data-design-text-token="mono-lg" class="font-mono text-mono-lg text-on-surface w-8 text-center tabular-nums">1</span>
+              <button data-component-id="button-icon" data-component-type="button" data-component-variant="icon" type="button" id="qty-plus" aria-label="Tambah jumlah sepatu" class="inline-flex items-center justify-center w-9 h-9 rounded-DEFAULT bg-surface-container-high text-on-surface hover:bg-surface-container-highest focus-visible:outline focus-visible:outline-2 focus-visible:outline-primary transition-colors duration-state-change">
+                <span class="material-symbols-outlined text-title-md" aria-hidden="true">add</span>
+              </button>
+            </div>
+          </div>
+        </section>
+
+        <!-- 3. Foto Sepatu Terjual (Wajib, minimal 1, bisa lebih dari 1) -->
+        <section aria-labelledby="section-foto" class="flex flex-col gap-gutter-sm p-gutter-lg rounded-md bg-surface-container-low border border-neutral-20">
+          <div class="flex items-center justify-between gap-gutter-sm">
+            <h2 id="section-foto" data-design-text-token="title-md" class="font-title text-title-md text-on-surface">Foto sepatu terjual</h2>
+            <span data-design-text-token="label-sm" class="font-label text-label-sm text-primary">Min. 1 foto</span>
+          </div>
+
+          <div class="grid grid-cols-3 gap-gutter-sm">
+            <div class="relative aspect-square rounded-DEFAULT overflow-hidden bg-surface-container-lowest border border-neutral-20">
+              <img src="https://lh3.googleusercontent.com/aida/ALJJyrDPbLwie9MRpmnZ3A8FJR8IKjClT0j1Mw2tqYojO2Jyd-zUbGmszE9ce7GXl0OU0yJnqqOFZNZuFsMWG_xwNrGQAUbX_NdGTyJYkFgGpITBDSdbsp_wxImI3tAla526MBbCF6D2bDuH8HUsMi8duSszmJPq2mY6YUSppLoIbLADWnK6WBqtHtBsbx29QtSx6SBT0v70MLpLRGRGQhE_jmEH_9WZG4_4weKtcHyWuVOmaz4bU0K3lLrD8g" alt="Foto sepatu terjual 1" class="w-full h-full object-cover">
+              <button type="button" aria-label="Hapus foto sepatu 1" class="absolute top-1.5 right-1.5 w-6 h-6 rounded-full bg-surface-container-lowest text-on-surface flex items-center justify-center border border-neutral-20 hover:bg-error-container hover:text-on-error-container transition-colors duration-state-change">
+                <span class="material-symbols-outlined text-label-md" aria-hidden="true">close</span>
+              </button>
+            </div>
+
+            <button type="button" class="aspect-square rounded-DEFAULT bg-surface-container-lowest border border-dashed border-outline flex flex-col items-center justify-center gap-gutter-xs text-primary hover:bg-surface-container transition-colors duration-state-change">
+              <span class="material-symbols-outlined text-headline-md" aria-hidden="true">add_a_photo</span>
+              <span data-design-text-token="label-sm" class="font-label text-label-sm text-on-surface">Kamera</span>
+            </button>
+
+            <button type="button" class="aspect-square rounded-DEFAULT bg-surface-container-lowest border border-dashed border-neutral-30 flex flex-col items-center justify-center gap-gutter-xs text-neutral-70 hover:bg-surface-container hover:text-on-surface transition-colors duration-state-change">
+              <span class="material-symbols-outlined text-headline-md" aria-hidden="true">photo_library</span>
+              <span data-design-text-token="label-sm" class="font-label text-label-sm">Galeri</span>
+            </button>
+          </div>
+        </section>
+
+        <!-- 4. Jenis Ongkir (Wajib, tidak ada pilihan awal) -->
+        <section aria-labelledby="section-ongkir" class="flex flex-col gap-gutter-md p-gutter-lg rounded-md bg-surface-container-low border border-neutral-20">
+          <div class="flex items-center justify-between gap-gutter-sm">
+            <h2 id="section-ongkir" data-design-text-token="title-md" class="font-title text-title-md text-on-surface">Jenis ongkir</h2>
+            <span data-design-text-token="label-sm" class="font-label text-label-sm text-primary">Wajib dipilih</span>
+          </div>
+
+          <!-- Segmented Pilihan Ongkir (tanpa pilihan awal sesuai PRD) -->
+          <div role="radiogroup" aria-label="Jenis ongkir" class="grid grid-cols-3 gap-gutter-xs p-gutter-xs rounded-md bg-surface-container-lowest border border-neutral-20">
+            <button type="button" role="radio" aria-checked="false" data-ongkir="termasuk" class="ongkir-option py-gutter-sm px-gutter-xs rounded-DEFAULT text-neutral-70 hover:text-on-surface font-label text-label-md text-center transition-colors duration-state-change">
+              <span data-design-text-token="label-md">Termasuk</span>
+            </button>
+            <button type="button" role="radio" aria-checked="false" data-ongkir="terpisah" class="ongkir-option py-gutter-sm px-gutter-xs rounded-DEFAULT text-neutral-70 hover:text-on-surface font-label text-label-md text-center transition-colors duration-state-change">
+              <span data-design-text-token="label-md">Terpisah</span>
+            </button>
+            <button type="button" role="radio" aria-checked="false" data-ongkir="tanpa" class="ongkir-option py-gutter-sm px-gutter-xs rounded-DEFAULT text-neutral-70 hover:text-on-surface font-label text-label-md text-center transition-colors duration-state-change">
+              <span data-design-text-token="label-md">Tanpa ongkir</span>
+            </button>
+          </div>
+
+          <!-- Conditional: Nilai ongkir termasuk -->
+          <div id="panel-ongkir-termasuk" class="hidden flex-col gap-gutter-xs pt-gutter-xs">
+            <label class="flex flex-col gap-gutter-xs w-full">
+              <span data-design-text-token="label-md" class="font-label text-label-md text-on-surface">Nilai ongkir termasuk (Rp)</span>
+              <input type="number" inputmode="numeric" placeholder="Contoh: 15000" class="w-full px-gutter-lg py-gutter-md rounded-md bg-surface-container-lowest border border-neutral-20 text-on-surface font-mono text-mono-md tabular-nums placeholder:text-neutral-50 focus:border-primary-container focus:ring-1 focus:ring-primary-container focus:outline-none">
+              <span data-design-text-token="label-sm" class="font-label text-label-sm text-neutral-70">Bagian ongkir di dalam bukti pembayaran (&gt; Rp0)</span>
+            </label>
+          </div>
+
+          <!-- Conditional: Bukti & nominal ongkir terpisah -->
+          <div id="panel-ongkir-terpisah" class="hidden flex-col gap-gutter-md pt-gutter-xs">
+            <label class="flex flex-col gap-gutter-xs w-full">
+              <span data-design-text-token="label-md" class="font-label text-label-md text-on-surface">Nominal ongkir terpisah (Rp)</span>
+              <input type="number" inputmode="numeric" placeholder="Contoh: 20000" class="w-full px-gutter-lg py-gutter-md rounded-md bg-surface-container-lowest border border-neutral-20 text-on-surface font-mono text-mono-md tabular-nums placeholder:text-neutral-50 focus:border-primary-container focus:ring-1 focus:ring-primary-container focus:outline-none">
+            </label>
+            <button type="button" class="flex items-center justify-center gap-gutter-sm py-gutter-md px-gutter-lg rounded-DEFAULT bg-surface-container-lowest border border-dashed border-outline text-primary font-label text-label-md hover:bg-surface-container transition-colors duration-state-change">
+              <span class="material-symbols-outlined text-title-md" aria-hidden="true">upload_file</span>
+              <span data-design-text-token="label-md">Unggah bukti ongkir (boleh menyusul)</span>
+            </button>
+          </div>
+        </section>
+
+        <!-- 5. Potongan Harga (Opsional, awal Rp0) -->
+        <section aria-labelledby="section-potongan" class="flex flex-col gap-gutter-sm p-gutter-lg rounded-md bg-surface-container-low border border-neutral-20">
+          <h2 id="section-potongan" class="sr-only">Potongan harga</h2>
+
+          <label data-component-id="input-field-text" data-component-type="input-field" data-component-variant="text" class="flex flex-col gap-gutter-xs w-full">
+            <div class="flex items-center justify-between gap-gutter-xs">
+              <span data-design-text-token="label-md" class="font-label text-label-md text-on-surface">Potongan harga</span>
+              <span data-design-text-token="label-sm" class="font-label text-label-sm text-neutral-70">Opsional</span>
+            </div>
+            <div class="relative flex items-center">
+              <span data-design-text-token="mono-md" class="absolute left-gutter-lg font-mono text-mono-md text-neutral-70 pointer-events-none">Rp</span>
+              <input type="number" inputmode="numeric" value="0" aria-describedby="discount-hint" class="w-full pl-12 pr-gutter-lg py-gutter-md rounded-md bg-surface-container-lowest border border-neutral-20 text-on-surface font-mono text-mono-md tabular-nums focus:border-primary-container focus:ring-1 focus:ring-primary-container focus:outline-none">
+            </div>
+            <span id="discount-hint" data-design-text-token="label-sm" class="font-label text-label-sm text-neutral-70">Hanya dicatat jika nominal transfer sudah dipotong</span>
+          </label>
+        </section>
+
+        <!-- Primary Action: Simpan Transaksi -->
+        <div class="flex flex-col gap-gutter-sm">
+          <button data-component-id="button-with-icon" data-component-type="button" data-component-variant="with-icon" type="submit" id="btn-simpan" class="w-full inline-flex items-center justify-center gap-gutter-sm px-gutter-xl py-gutter-lg rounded-md bg-primary-container text-on-primary-container font-label text-label-lg hover:bg-primary active:scale-95 focus-visible:outline focus-visible:outline-2 focus-visible:outline-primary transition-colors duration-state-change ease-state-change">
+            <span class="material-symbols-outlined text-title-lg" aria-hidden="true">check_circle</span>
+            <span data-design-text-token="label-lg">Simpan Transaksi</span>
+          </button>
+          <p data-design-text-token="label-sm" class="font-label text-label-sm text-neutral-70 text-center">
+            Form akan dikosongkan otomatis setelah tersimpan ke Drive &amp; Sheets.
+          </p>
+        </div>
+
+      </form>
+    </main>
+
+    <!-- Shared Bottom Navigation Bar -->
+    <nav aria-label="Navigasi utama" class="fixed bottom-0 left-0 right-0 z-30 max-w-md mx-auto bg-surface-container-lowest border-t border-neutral-20 px-gutter-xs py-gutter-xs">
+      <ul class="grid grid-cols-5 items-center">
+        <li>
+          <a href="#input" aria-current="page" class="flex flex-col items-center justify-center gap-gutter-xs py-gutter-xs text-primary-container">
+            <span class="material-symbols-outlined text-headline-md" style="font-variation-settings: &#39;FILL&#39; 1;" aria-hidden="true">add_box</span>
+            <span data-design-text-token="label-sm" class="font-label text-label-sm">Input</span>
+          </a>
+        </li>
+        <li>
+          <a href="#transaksi" class="flex flex-col items-center justify-center gap-gutter-xs py-gutter-xs text-neutral-70 hover:text-on-surface transition-colors duration-state-change">
+            <span class="material-symbols-outlined text-headline-md" aria-hidden="true">receipt_long</span>
+            <span data-design-text-token="label-sm" class="font-label text-label-sm">Transaksi</span>
+          </a>
+        </li>
+        <li>
+          <a href="#perlu-dicek" class="relative flex flex-col items-center justify-center gap-gutter-xs py-gutter-xs text-neutral-70 hover:text-on-surface transition-colors duration-state-change">
+            <div class="relative inline-flex">
+              <span class="material-symbols-outlined text-headline-md" aria-hidden="true">fact_check</span>
+              <span data-component-id="badge-numeric" data-component-type="badge" data-component-variant="numeric" aria-hidden="true" class="absolute -top-1 -right-2.5 inline-flex items-center justify-center min-w-5 h-5 px-gutter-xs rounded-full bg-primary-container text-on-primary-container font-mono text-label-sm tabular-nums">4</span>
+            </div>
+            <span data-design-text-token="label-sm" class="font-label text-label-sm">Perlu dicek</span>
+          </a>
+        </li>
+        <li>
+          <a href="#pengiriman" class="flex flex-col items-center justify-center gap-gutter-xs py-gutter-xs text-neutral-70 hover:text-on-surface transition-colors duration-state-change">
+            <span class="material-symbols-outlined text-headline-md" aria-hidden="true">local_shipping</span>
+            <span data-design-text-token="label-sm" class="font-label text-label-sm">Pengiriman</span>
+          </a>
+        </li>
+        <li>
+          <a href="#laporan" class="flex flex-col items-center justify-center gap-gutter-xs py-gutter-xs text-neutral-70 hover:text-on-surface transition-colors duration-state-change">
+            <span class="material-symbols-outlined text-headline-md" aria-hidden="true">analytics</span>
+            <span data-design-text-token="label-sm" class="font-label text-label-sm">Laporan</span>
+          </a>
+        </li>
+      </ul>
+    </nav>
+
+  </div>
+
+  <script>
+    (function () {
+      var qty = 1;
+      var qtyEl = document.getElementById('qty-value');
+      var minusBtn = document.getElementById('qty-minus');
+      var plusBtn = document.getElementById('qty-plus');
+
+      if (minusBtn && plusBtn && qtyEl) {
+        minusBtn.addEventListener('click', function () {
+          if (qty > 1) {
+            qty -= 1;
+            qtyEl.textContent = String(qty);
+          }
+        });
+        plusBtn.addEventListener('click', function () {
+          qty += 1;
+          qtyEl.textContent = String(qty);
+        });
+      }
+
+      var ongkirButtons = document.querySelectorAll('.ongkir-option');
+      var panelTermasuk = document.getElementById('panel-ongkir-termasuk');
+      var panelTerpisah = document.getElementById('panel-ongkir-terpisah');
+
+      ongkirButtons.forEach(function (btn) {
+        btn.addEventListener('click', function () {
+          var selected = btn.getAttribute('data-ongkir');
+          ongkirButtons.forEach(function (other) {
+            var isMatch = other === btn;
+            other.setAttribute('aria-checked', isMatch ? 'true' : 'false');
+            other.classList.toggle('bg-primary-container', isMatch);
+            other.classList.toggle('text-on-primary-container', isMatch);
+            other.classList.toggle('text-neutral-70', !isMatch);
+          });
+
+          if (panelTermasuk) {
+            panelTermasuk.classList.toggle('hidden', selected !== 'termasuk');
+            panelTermasuk.classList.toggle('flex', selected === 'termasuk');
+          }
+          if (panelTerpisah) {
+            panelTerpisah.classList.toggle('hidden', selected !== 'terpisah');
+            panelTerpisah.classList.toggle('flex', selected === 'terpisah');
+          }
+        });
+      });
+    })();
+  </script>
+
+
+</body></html>

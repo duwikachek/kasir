@@ -1,0 +1,319 @@
+import React, { useMemo, useState } from 'react';
+import { Badge } from '../components/Badge';
+import { useAppStore } from '../context/AppStore';
+import { FulfillmentStage, Transaction } from '../types/sales';
+import { formatRupiah, formatTimeWIB } from '../utils/format';
+
+const STAGES: FulfillmentStage[] = ['Kemas', 'Kirim', 'Hold', 'Selesai'];
+
+export const PengirimanScreen: React.FC = () => {
+  const { transactions, updateFulfillmentStage } = useAppStore();
+  const [activeStage, setActiveStage] = useState<FulfillmentStage>('Kemas');
+  const [search, setSearch] = useState('');
+  const [resiModalTrx, setResiModalTrx] = useState<Transaction | null>(null);
+  const [resiInput, setResiInput] = useState('');
+
+  const activeTransactions = useMemo(
+    () => transactions.filter((t) => t.dataStatus !== 'Dibatalkan'),
+    [transactions]
+  );
+
+  const stageCounts = useMemo(() => {
+    const counts: Record<FulfillmentStage, number> = {
+      Kemas: 0,
+      Kirim: 0,
+      Hold: 0,
+      Selesai: 0,
+    };
+    for (const t of activeTransactions) {
+      counts[t.fulfillmentStage] += 1;
+    }
+    return counts;
+  }, [activeTransactions]);
+
+  const filtered = useMemo(() => {
+    const q = search.trim().toLowerCase();
+    return activeTransactions.filter((t) => {
+      if (t.fulfillmentStage !== activeStage) return false;
+      if (!q) return true;
+      return (
+        t.buyerName.toLowerCase().includes(q) ||
+        (t.trackingNumber ?? '').toLowerCase().includes(q)
+      );
+    });
+  }, [activeStage, activeTransactions, search]);
+
+  const openResiModal = (t: Transaction) => {
+    setResiModalTrx(t);
+    setResiInput(t.trackingNumber ?? '');
+  };
+
+  const handleConfirmShip = () => {
+    if (!resiModalTrx) return;
+    updateFulfillmentStage(resiModalTrx.id, 'Kirim', resiInput.trim() || undefined);
+    setResiModalTrx(null);
+    setResiInput('');
+  };
+
+  return (
+    <div className="flex flex-col gap-gutter-lg">
+      {/* Page Title */}
+      <div className="flex items-baseline justify-between gap-gutter-sm">
+        <h1 className="font-headline text-headline-lg text-on-surface">Pengiriman</h1>
+        <span className="font-mono text-mono-sm text-primary tabular-nums">
+          {activeTransactions.length} paket
+        </span>
+      </div>
+
+      {/* 4-Alur Pipeline Summary Strip */}
+      <section aria-label="Ringkasan alur pengiriman" className="grid grid-cols-4 gap-gutter-sm">
+        {STAGES.map((stage) => {
+          const isSelected = activeStage === stage;
+          const colorClass =
+            stage === 'Kemas'
+              ? 'text-primary'
+              : stage === 'Hold'
+              ? 'text-warning'
+              : stage === 'Selesai'
+              ? 'text-success'
+              : 'text-on-surface';
+          return (
+            <button
+              key={stage}
+              type="button"
+              onClick={() => setActiveStage(stage)}
+              className={`h-full flex flex-col items-center justify-center gap-gutter-xs p-gutter-sm rounded-md bg-surface-container-low border transition-colors duration-state-change ${
+                isSelected ? 'border-primary-container' : 'border-neutral-20'
+              }`}
+            >
+              <span className={`font-mono text-mono-lg tabular-nums ${colorClass}`}>
+                {stageCounts[stage]}
+              </span>
+              <span
+                className={`font-label text-label-sm ${
+                  isSelected ? 'text-on-surface' : 'text-neutral-70'
+                }`}
+              >
+                {stage}
+              </span>
+            </button>
+          );
+        })}
+      </section>
+
+      {/* Search Input */}
+      <label className="flex flex-col gap-gutter-xs w-full">
+        <span className="sr-only">Cari pengiriman</span>
+        <div className="relative flex items-center">
+          <span
+            className="material-symbols-outlined absolute left-gutter-md text-neutral-70 text-title-md pointer-events-none"
+            aria-hidden="true"
+          >
+            search
+          </span>
+          <input
+            type="search"
+            value={search}
+            onChange={(e) => setSearch(e.target.value)}
+            placeholder="Cari nama pembeli atau nomor resi"
+            className="w-full pl-10 pr-gutter-lg py-gutter-md rounded-md bg-surface-container-lowest border border-neutral-20 text-on-surface font-body text-body-md placeholder:text-neutral-50 focus:border-primary-container focus:ring-1 focus:ring-primary-container focus:outline-none transition-colors duration-state-change"
+          />
+        </div>
+      </label>
+
+      {/* 4-Stage Tabs */}
+      <div
+        role="tablist"
+        aria-label="Alur pengiriman"
+        className="grid grid-cols-4 gap-gutter-xs p-gutter-xs rounded-md bg-surface-container-lowest border border-neutral-20"
+      >
+        {STAGES.map((stage) => {
+          const active = activeStage === stage;
+          return (
+            <button
+              key={stage}
+              role="tab"
+              type="button"
+              aria-selected={active}
+              onClick={() => setActiveStage(stage)}
+              className={`py-gutter-sm px-gutter-xs rounded-DEFAULT font-label text-label-sm text-center transition-colors duration-state-change ${
+                active
+                  ? 'bg-primary-container text-on-primary-container'
+                  : 'text-neutral-70 hover:text-on-surface'
+              }`}
+            >
+              {stage}
+            </button>
+          );
+        })}
+      </div>
+
+      {/* Stage Cards */}
+      <div className="flex flex-col gap-gutter-md">
+        {filtered.length === 0 ? (
+          <div className="p-gutter-xl rounded-md bg-surface-container-low border border-neutral-20 text-center font-body text-body-md text-neutral-70">
+            Tidak ada paket di tahap {activeStage}.
+          </div>
+        ) : (
+          filtered.map((t) => {
+            const thumb = t.shoePhotos[0]?.dataUrl ?? t.paymentProof.dataUrl;
+            const ongkirSummary =
+              t.shippingType === 'termasuk'
+                ? `Ongkir termasuk ${formatRupiah(t.shippingIncludedAmount)}`
+                : t.shippingType === 'terpisah'
+                ? t.shippingStatus === 'Ongkir menyusul'
+                  ? 'Menunggu bukti ongkir menyusul'
+                  : `Ongkir terpisah ${formatRupiah(t.shippingSeparateAmount)}`
+                : 'Tanpa ongkir';
+
+            return (
+              <article
+                key={t.id}
+                className="flex flex-col gap-gutter-md p-gutter-lg rounded-md bg-surface-container-low border border-neutral-20"
+              >
+                <header className="flex items-start gap-gutter-md">
+                  <img
+                    src={thumb}
+                    alt={`Sepatu pesanan ${t.buyerName}`}
+                    className="w-14 h-14 object-cover rounded-DEFAULT shrink-0 bg-surface-container"
+                  />
+                  <div className="flex-1 min-w-0 flex flex-col gap-gutter-xs">
+                    <div className="flex items-start justify-between gap-gutter-sm">
+                      <h2 className="font-title text-title-md text-on-surface truncate">
+                        {t.buyerName}
+                      </h2>
+                      <span className="font-mono text-mono-sm text-primary tabular-nums shrink-0">
+                        {t.pairCount} pasang
+                      </span>
+                    </div>
+
+                    {t.trackingNumber ? (
+                      <p className="font-mono text-mono-sm text-neutral-70">
+                        Resi: {t.trackingNumber}
+                      </p>
+                    ) : (
+                      <p
+                        className={`font-label text-label-sm ${
+                          t.shippingStatus === 'Ongkir menyusul'
+                            ? 'text-warning'
+                            : 'text-neutral-70'
+                        }`}
+                      >
+                        {ongkirSummary} · {formatTimeWIB(t.createdAt)}
+                      </p>
+                    )}
+
+                    <div className="flex flex-wrap items-center gap-gutter-xs pt-gutter-xs">
+                      {activeStage === 'Kemas' && (
+                        <Badge
+                          variant={t.fundsStatus === 'Dana sudah masuk' ? 'success' : 'neutral'}
+                        >
+                          {t.fundsStatus === 'Dana sudah masuk' ? 'Dana masuk' : 'Siap dikemas'}
+                        </Badge>
+                      )}
+                      {activeStage === 'Kirim' && <Badge variant="warning">Dalam pengiriman</Badge>}
+                      {activeStage === 'Hold' && <Badge variant="warning">Hold</Badge>}
+                      {activeStage === 'Selesai' && <Badge variant="success">Selesai</Badge>}
+                    </div>
+                  </div>
+                </header>
+
+                {activeStage !== 'Selesai' && (
+                  <footer className="flex items-center justify-end gap-gutter-sm pt-gutter-sm border-t border-neutral-20">
+                    {activeStage !== 'Hold' && (
+                      <button
+                        type="button"
+                        onClick={() => updateFulfillmentStage(t.id, 'Hold')}
+                        className="inline-flex items-center justify-center px-gutter-md py-gutter-sm rounded-DEFAULT bg-surface-container-high text-on-surface border border-neutral-20 font-label text-label-md hover:bg-surface-container-highest transition-colors duration-state-change"
+                      >
+                        Hold
+                      </button>
+                    )}
+
+                    {activeStage === 'Kemas' && (
+                      <button
+                        type="button"
+                        onClick={() => openResiModal(t)}
+                        className="inline-flex items-center justify-center px-gutter-lg py-gutter-sm rounded-DEFAULT bg-primary-container text-on-primary-container font-label text-label-md hover:bg-primary transition-colors duration-state-change"
+                      >
+                        Tandai Kirim
+                      </button>
+                    )}
+
+                    {activeStage === 'Kirim' && (
+                      <button
+                        type="button"
+                        onClick={() => updateFulfillmentStage(t.id, 'Selesai')}
+                        className="inline-flex items-center justify-center px-gutter-lg py-gutter-sm rounded-DEFAULT bg-primary-container text-on-primary-container font-label text-label-md hover:bg-primary transition-colors duration-state-change"
+                      >
+                        Tandai Selesai
+                      </button>
+                    )}
+
+                    {activeStage === 'Hold' && (
+                      <button
+                        type="button"
+                        onClick={() => updateFulfillmentStage(t.id, 'Kemas')}
+                        className="inline-flex items-center justify-center px-gutter-lg py-gutter-sm rounded-DEFAULT bg-primary-container text-on-primary-container font-label text-label-md hover:bg-primary transition-colors duration-state-change"
+                      >
+                        Lanjut Kemas
+                      </button>
+                    )}
+                  </footer>
+                )}
+              </article>
+            );
+          })
+        )}
+      </div>
+
+      {/* Resi Input Modal */}
+      {resiModalTrx && (
+        <div
+          role="dialog"
+          aria-modal="true"
+          aria-label="Masukkan nomor resi"
+          className="fixed inset-0 z-50 bg-scrim/85 flex items-end sm:items-center justify-center p-gutter-md"
+          onClick={() => setResiModalTrx(null)}
+        >
+          <div
+            className="max-w-md w-full rounded-lg bg-surface-container-low border border-neutral-20 p-gutter-lg flex flex-col gap-gutter-md"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <h2 className="font-headline text-headline-md text-on-surface">
+              Kirim pesanan · {resiModalTrx.buyerName}
+            </h2>
+            <label className="flex flex-col gap-gutter-xs">
+              <span className="font-label text-label-md text-on-surface">
+                Nomor resi (opsional)
+              </span>
+              <input
+                type="text"
+                placeholder="Contoh: JNE-88291044"
+                value={resiInput}
+                onChange={(e) => setResiInput(e.target.value)}
+                className="w-full px-gutter-md py-gutter-sm rounded-md bg-surface-container-lowest border border-neutral-20 text-on-surface font-mono"
+              />
+            </label>
+            <div className="grid grid-cols-2 gap-gutter-sm">
+              <button
+                type="button"
+                onClick={() => setResiModalTrx(null)}
+                className="py-gutter-sm rounded-DEFAULT bg-surface-container-high text-on-surface font-label text-label-md"
+              >
+                Batal
+              </button>
+              <button
+                type="button"
+                onClick={handleConfirmShip}
+                className="py-gutter-sm rounded-DEFAULT bg-primary-container text-on-primary-container font-label text-label-md"
+              >
+                Konfirmasi Kirim
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+};

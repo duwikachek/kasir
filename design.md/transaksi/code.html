@@ -1,0 +1,383 @@
+<!DOCTYPE html><html lang="id" class="dark"><head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Transaksi — Juara Jualan</title>
+  <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+  <script id="tailwind-config">/** @type {import('tailwindcss').Config} */
+globalThis.tailwind = globalThis.tailwind || {};
+globalThis.tailwind.config = {
+  darkMode: 'class',
+  theme: {
+    extend: {
+      colors: {
+        'primary': '#FFB59A',
+        'on-primary': '#5B1B00',
+        'primary-container': '#FF6B2B',
+        'on-primary-container': '#5C1C00',
+        'secondary': '#FFB59A',
+        'on-secondary': '#591D03',
+        'secondary-container': '#763216',
+        'on-secondary-container': '#FD9D78',
+        'tertiary': '#71D2FF',
+        'on-tertiary': '#003547',
+        'tertiary-container': '#00A5D7',
+        'on-tertiary-container': '#003648',
+        'error': '#FFB4AB',
+        'on-error': '#690005',
+        'error-container': '#93000A',
+        'on-error-container': '#FFDAD6',
+        'background': '#131315',
+        'on-background': '#E5E1E4',
+        'surface': '#131315',
+        'surface-dim': '#131315',
+        'surface-bright': '#39393B',
+        'surface-container-lowest': '#0E0E10',
+        'surface-container-low': '#1B1B1D',
+        'surface-container': '#201F21',
+        'surface-container-high': '#2A2A2C',
+        'surface-container-highest': '#353437',
+        'on-surface': '#E5E1E4',
+        'surface-variant': '#594138',
+        'on-surface-variant': '#E2BFB3',
+        'outline': '#A98A7F',
+        'outline-variant': '#594138',
+        'inverse-surface': '#E5E1E4',
+        'inverse-on-surface': '#303032',
+        'inverse-primary': '#A83900',
+        'shadow': '#000000',
+        'scrim': '#000000',
+        'success': '#4AE176',
+        'on-success': '#003915',
+        'success-container': '#005321',
+        'on-success-container': '#6BFF8F',
+        'warning': '#FFB95F',
+        'on-warning': '#472A00',
+        'warning-container': '#653E00',
+        'on-warning-container': '#FFDDB8',
+        'neutral-20': '#303032',
+        'neutral-30': '#474649',
+        'neutral-50': '#787679',
+        'neutral-70': '#ADAAAD',
+        'neutral-80': '#C8C6C8',
+      },
+      borderRadius: {
+        'sm': '6px',
+        'DEFAULT': '8px',
+        'md': '12px',
+        'lg': '16px',
+        'xl': '20px',
+        'full': '9999px',
+      },
+      spacing: {
+        'gutter-xs': '4px',
+        'gutter-sm': '8px',
+        'gutter-md': '12px',
+        'gutter-lg': '16px',
+        'gutter-xl': '24px',
+        'section': '32px',
+        'page-margin': '16px',
+      },
+      fontFamily: {
+        'display': ['"Red Hat Text"', 'sans-serif'],
+        'headline': ['"Red Hat Text"', 'sans-serif'],
+        'title': ['"Instrument Sans"', 'sans-serif'],
+        'body': ['"Instrument Sans"', 'sans-serif'],
+        'label': ['"Instrument Sans"', 'sans-serif'],
+        'mono': ['"Spline Sans Mono"', 'monospace'],
+      },
+      fontSize: {
+        'display-lg': ['36px', { lineHeight: '42px', letterSpacing: '-0.5px', fontWeight: '700' }],
+        'display-lg-mobile': ['28px', { lineHeight: '34px', letterSpacing: '-0.25px', fontWeight: '700' }],
+        'headline-lg': ['24px', { lineHeight: '30px', letterSpacing: '-0.25px', fontWeight: '700' }],
+        'headline-md': ['20px', { lineHeight: '26px', letterSpacing: '-0.15px', fontWeight: '600' }],
+        'title-lg': ['18px', { lineHeight: '24px', letterSpacing: '0px', fontWeight: '600' }],
+        'title-md': ['16px', { lineHeight: '22px', letterSpacing: '0px', fontWeight: '600' }],
+        'body-lg': ['16px', { lineHeight: '24px', letterSpacing: '0px', fontWeight: '400' }],
+        'body-md': ['14px', { lineHeight: '20px', letterSpacing: '0px', fontWeight: '400' }],
+        'label-lg': ['14px', { lineHeight: '18px', letterSpacing: '0.1px', fontWeight: '600' }],
+        'label-md': ['12px', { lineHeight: '16px', letterSpacing: '0.2px', fontWeight: '600' }],
+        'label-sm': ['11px', { lineHeight: '14px', letterSpacing: '0.3px', fontWeight: '500' }],
+        'mono-lg': ['20px', { lineHeight: '26px', letterSpacing: '-0.2px', fontWeight: '600' }],
+        'mono-md': ['14px', { lineHeight: '20px', letterSpacing: '0px', fontWeight: '500' }],
+        'mono-sm': ['12px', { lineHeight: '16px', letterSpacing: '0px', fontWeight: '500' }],
+      },
+      transitionDuration: {
+        'state-change': '100ms',
+        'surface-enter': '220ms',
+        'surface-exit': '150ms',
+      },
+      transitionDelay: {
+        'state-change': '0ms',
+        'surface-enter': '0ms',
+        'surface-exit': '0ms',
+      },
+      transitionTimingFunction: {
+        'state-change': 'ease-out',
+        'surface-enter': 'cubic-bezier(0.2, 0, 0, 1)',
+        'surface-exit': 'cubic-bezier(0.3, 0, 1, 1)',
+      },
+    },
+  },
+};
+if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
+</script>
+  <link href="https://fonts.googleapis.com/css2?family=Instrument+Sans:wght@400;500;600;700&amp;family=Red+Hat+Text:wght@600;700&amp;family=Spline+Sans+Mono:wght@500;600&amp;display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=block" rel="stylesheet">
+  <style>.material-symbols-outlined, .material-symbols-rounded, .material-symbols-sharp, .material-icons { display: inline-block; width: 1em; height: 1em; line-height: 1 !important; box-sizing: content-box; overflow: hidden; white-space: nowrap; direction: ltr; vertical-align: middle; }</style>
+</head>
+<body class="bg-surface text-on-surface font-body antialiased">
+  <div class="min-h-[884px] flex flex-col max-w-md mx-auto bg-surface" data-stitch-vh="min-h-[884px]===min-h-screen">
+
+    <!-- Shared App Header -->
+    <header class="sticky top-0 z-30 bg-surface-container-lowest border-b border-neutral-20 px-page-margin py-gutter-md">
+      <div class="flex items-center justify-between gap-gutter-sm">
+        <div class="flex items-center gap-gutter-sm">
+          <div class="w-8 h-8 rounded-DEFAULT bg-primary-container flex items-center justify-center text-on-primary-container">
+            <span class="material-symbols-outlined text-title-lg" style="font-variation-settings: &#39;FILL&#39; 1;" aria-hidden="true">bolt</span>
+          </div>
+          <div class="flex flex-col">
+            <span data-design-text-token="title-md" class="font-headline text-title-md text-on-surface leading-tight">Juara Jualan</span>
+            <span data-design-text-token="label-sm" class="font-label text-label-sm text-neutral-70">Sesi #14 · Andi</span>
+          </div>
+        </div>
+        <div class="flex items-center gap-gutter-xs px-gutter-sm py-gutter-xs rounded-full bg-surface-container border border-neutral-20">
+          <span data-component-id="badge-dot" data-component-type="badge" data-component-variant="dot" role="status" aria-label="OCR aktif" class="inline-block w-2 h-2 rounded-full bg-success"></span>
+          <span data-design-text-token="label-sm" class="font-label text-label-sm text-on-surface">OCR Siap</span>
+        </div>
+      </div>
+    </header>
+
+    <!-- Main Content -->
+    <main class="flex-1 px-page-margin pt-gutter-lg pb-28 flex flex-col gap-gutter-lg">
+      <!-- Page Title -->
+      <div class="flex items-baseline justify-between gap-gutter-sm">
+        <h1 data-design-text-token="headline-lg" class="font-headline text-headline-lg text-on-surface">Transaksi</h1>
+        <span data-design-text-token="mono-sm" class="font-mono text-mono-sm text-primary tabular-nums">128 transaksi</span>
+      </div>
+
+      <!-- Search Input -->
+      <label data-component-id="input-field-icon" data-component-type="input-field" data-component-variant="with-icon" class="flex flex-col gap-gutter-xs w-full">
+        <span data-design-text-token="label-md" class="sr-only font-label text-label-md">Cari transaksi</span>
+        <div class="relative flex items-center">
+          <span class="material-symbols-outlined absolute left-gutter-md text-neutral-70 text-title-md pointer-events-none" aria-hidden="true">search</span>
+          <input id="search-input" type="search" placeholder="Cari nama pembeli atau referensi" class="w-full pl-10 pr-gutter-lg py-gutter-md rounded-md bg-surface-container-lowest border border-neutral-20 text-on-surface font-body text-body-md placeholder:text-neutral-50 focus:border-primary-container focus:ring-1 focus:ring-primary-container focus:outline-none transition-colors duration-state-change ease-state-change">
+        </div>
+      </label>
+
+      <!-- Filter Status Tabs -->
+      <div data-component-id="tabs-horizontal" data-component-type="tabs" data-component-variant="horizontal" class="w-full">
+        <div role="tablist" aria-label="Filter status transaksi" class="grid grid-cols-4 gap-gutter-xs p-gutter-xs rounded-md bg-surface-container-lowest border border-neutral-20">
+          <button role="tab" type="button" aria-selected="true" data-filter="semua" class="filter-tab py-gutter-sm px-gutter-xs rounded-DEFAULT bg-primary-container text-on-primary-container font-label text-label-sm text-center transition-colors duration-state-change">
+            <span data-design-text-token="label-sm">Semua</span>
+          </button>
+          <button role="tab" type="button" aria-selected="false" data-filter="siap" class="filter-tab py-gutter-sm px-gutter-xs rounded-DEFAULT text-neutral-70 hover:text-on-surface font-label text-label-sm text-center transition-colors duration-state-change">
+            <span data-design-text-token="label-sm">Siap</span>
+          </button>
+          <button role="tab" type="button" aria-selected="false" data-filter="dicek" class="filter-tab py-gutter-sm px-gutter-xs rounded-DEFAULT text-neutral-70 hover:text-on-surface font-label text-label-sm text-center transition-colors duration-state-change">
+            <span data-design-text-token="label-sm">Dicek</span>
+          </button>
+          <button role="tab" type="button" aria-selected="false" data-filter="batal" class="filter-tab py-gutter-sm px-gutter-xs rounded-DEFAULT text-neutral-70 hover:text-on-surface font-label text-label-sm text-center transition-colors duration-state-change">
+            <span data-design-text-token="label-sm">Batal</span>
+          </button>
+        </div>
+      </div>
+
+      <!-- Transaction Cards List -->
+      <section aria-label="Daftar transaksi" class="flex flex-col gap-gutter-md" id="trx-list">
+
+        <!-- Card 1: Siap + Dana sudah masuk -->
+        <article data-component-id="card-action" data-component-type="card" data-component-variant="action" data-status="siap" data-buyer="rizky pratama" class="trx-card flex flex-col gap-gutter-md p-gutter-lg rounded-md bg-surface-container-low border border-neutral-20">
+          <header class="flex items-start gap-gutter-md">
+            <img src="https://lh3.googleusercontent.com/aida/ALJJyrDPbLwie9MRpmnZ3A8FJR8IKjClT0j1Mw2tqYojO2Jyd-zUbGmszE9ce7GXl0OU0yJnqqOFZNZuFsMWG_xwNrGQAUbX_NdGTyJYkFgGpITBDSdbsp_wxImI3tAla526MBbCF6D2bDuH8HUsMi8duSszmJPq2mY6YUSppLoIbLADWnK6WBqtHtBsbx29QtSx6SBT0v70MLpLRGRGQhE_jmEH_9WZG4_4weKtcHyWuVOmaz4bU0K3lLrD8g" alt="Foto sepatu Rizky Pratama" class="w-14 h-14 object-cover rounded-DEFAULT shrink-0 bg-surface-container">
+            <div class="flex-1 min-w-0 flex flex-col gap-gutter-xs">
+              <div class="flex items-start justify-between gap-gutter-sm">
+                <h2 data-design-text-token="title-md" class="font-title text-title-md text-on-surface">Rizky Pratama</h2>
+                <span data-design-text-token="mono-md" class="font-mono text-mono-md text-on-surface tabular-nums shrink-0">Rp230.000</span>
+              </div>
+              <p data-design-text-token="label-sm" class="font-label text-label-sm text-neutral-70">2 pasang · BCA · 14:22 WIB · Andi</p>
+              <div class="flex flex-wrap items-center gap-gutter-xs pt-gutter-xs">
+                <span data-component-id="badge-success" data-component-type="badge" data-component-variant="success" role="status" class="inline-flex items-center gap-gutter-xs px-gutter-sm py-gutter-xs rounded-full bg-success-container text-on-success-container font-label text-label-sm">
+                  <span data-design-text-token="label-sm">Siap</span>
+                </span>
+                <span data-component-id="badge-success" data-component-type="badge" data-component-variant="success" role="status" class="inline-flex items-center gap-gutter-xs px-gutter-sm py-gutter-xs rounded-full bg-success-container text-on-success-container font-label text-label-sm">
+                  <span data-design-text-token="label-sm">Dana masuk</span>
+                </span>
+              </div>
+            </div>
+          </header>
+          <footer class="flex items-center justify-end gap-gutter-sm pt-gutter-sm border-t border-neutral-20">
+            <button data-component-id="button-secondary" data-component-type="button" data-component-variant="secondary" type="button" class="inline-flex items-center justify-center gap-gutter-xs px-gutter-md py-gutter-sm rounded-DEFAULT bg-surface-container-high text-on-surface border border-neutral-20 font-label text-label-md hover:bg-surface-container-highest transition-colors duration-state-change">
+              <span data-design-text-token="label-md">Lihat Bukti</span>
+            </button>
+            <button data-component-id="button-secondary" data-component-type="button" data-component-variant="secondary" type="button" class="inline-flex items-center justify-center gap-gutter-xs px-gutter-md py-gutter-sm rounded-DEFAULT bg-surface-container-high text-on-surface border border-neutral-20 font-label text-label-md hover:bg-surface-container-highest transition-colors duration-state-change">
+              <span data-design-text-token="label-md">Ubah</span>
+            </button>
+          </footer>
+        </article>
+
+        <!-- Card 2: Siap + Belum dicek mutasi -->
+        <article data-component-id="card-action" data-component-type="card" data-component-variant="action" data-status="siap" data-buyer="dimas saputra" class="trx-card flex flex-col gap-gutter-md p-gutter-lg rounded-md bg-surface-container-low border border-neutral-20">
+          <header class="flex items-start gap-gutter-md">
+            <img src="https://lh3.googleusercontent.com/aida/ALJJyrDmaRLKUuokFo67TOri7PS7gaq-E0sufbltakTzXf6Jw1I8BS7LJ3IHYH44bjmwxGJagtfVdNj1T5vLarFjrSLqtWSSnQ1yM-paD7VreSEfOS8u0k3lIIgU7p7lshI4c58IGBMdlcGxxpfyS_Ly5BUqrMjXTfQnvne5xE7JjgKzidvsd7_2JBsSfFVqV3SaevufxMfcWXs9kNTMgKeZn8einPFjOoqqykVfz2V0siJ42uHGu-7kvDa4NxM" alt="Foto sepatu Dimas Saputra" class="w-14 h-14 object-cover rounded-DEFAULT shrink-0 bg-surface-container">
+            <div class="flex-1 min-w-0 flex flex-col gap-gutter-xs">
+              <div class="flex items-start justify-between gap-gutter-sm">
+                <h2 data-design-text-token="title-md" class="font-title text-title-md text-on-surface">Dimas Saputra</h2>
+                <span data-design-text-token="mono-md" class="font-mono text-mono-md text-on-surface tabular-nums shrink-0">Rp150.000</span>
+              </div>
+              <p data-design-text-token="label-sm" class="font-label text-label-sm text-neutral-70">1 pasang · Mandiri · 14:05 WIB · Sari</p>
+              <div class="flex flex-wrap items-center gap-gutter-xs pt-gutter-xs">
+                <span data-component-id="badge-success" data-component-type="badge" data-component-variant="success" role="status" class="inline-flex items-center gap-gutter-xs px-gutter-sm py-gutter-xs rounded-full bg-success-container text-on-success-container font-label text-label-sm">
+                  <span data-design-text-token="label-sm">Siap</span>
+                </span>
+                <span data-component-id="badge-warning" data-component-type="badge" data-component-variant="warning" role="status" class="inline-flex items-center gap-gutter-xs px-gutter-sm py-gutter-xs rounded-full bg-warning-container text-on-warning-container font-label text-label-sm">
+                  <span data-design-text-token="label-sm">Dana belum dicek</span>
+                </span>
+              </div>
+            </div>
+          </header>
+          <footer class="flex items-center justify-end gap-gutter-sm pt-gutter-sm border-t border-neutral-20">
+            <button data-component-id="button-secondary" data-component-type="button" data-component-variant="secondary" type="button" class="inline-flex items-center justify-center gap-gutter-xs px-gutter-md py-gutter-sm rounded-DEFAULT bg-surface-container-high text-on-surface border border-neutral-20 font-label text-label-md hover:bg-surface-container-highest transition-colors duration-state-change">
+              <span data-design-text-token="label-md">Batalkan</span>
+            </button>
+            <button data-component-id="button-primary" data-component-type="button" data-component-variant="primary" type="button" class="inline-flex items-center justify-center gap-gutter-xs px-gutter-lg py-gutter-sm rounded-DEFAULT bg-primary-container text-on-primary-container font-label text-label-md hover:bg-primary transition-colors duration-state-change">
+              <span data-design-text-token="label-md">Tandai Dana Masuk</span>
+            </button>
+          </footer>
+        </article>
+
+        <!-- Card 3: Perlu dicek + Ongkir menyusul -->
+        <article data-component-id="card-action" data-component-type="card" data-component-variant="action" data-status="dicek" data-buyer="nadia kusuma" class="trx-card flex flex-col gap-gutter-md p-gutter-lg rounded-md bg-surface-container-low border border-neutral-20">
+          <header class="flex items-start gap-gutter-md">
+            <img src="https://lh3.googleusercontent.com/aida/ALJJyrA60vDU0fxoEj3ZLPh-UtwuyQTfvvs9eY3zkzHgDAV3GvzA-YRFYioR-r3tUTB2fX-0J9zu-16qVvZPXklO5p7uaP4ud0B-yG1JBPHbxEVLT5tqxPn5lATOww7Lf7pKlYkep8b1YtRCh4pp05SEHTt5zPYEbOHIoWhXKSofm4Icz4OPjQ5I_bhsSoUwGnIvod8Z3q3BmtgfBrnQm-b9Uyyo17E9mvl9_ql2o3QV5oDJUaLemKds9wm9VYj7" alt="Bukti transfer Nadia Kusuma" class="w-14 h-14 object-cover rounded-DEFAULT shrink-0 bg-surface-container">
+            <div class="flex-1 min-w-0 flex flex-col gap-gutter-xs">
+              <div class="flex items-start justify-between gap-gutter-sm">
+                <h2 data-design-text-token="title-md" class="font-title text-title-md text-on-surface">Nadia Kusuma</h2>
+                <span data-design-text-token="mono-md" class="font-mono text-mono-md text-primary tabular-nums shrink-0">Rp120.000</span>
+              </div>
+              <p data-design-text-token="label-sm" class="font-label text-label-sm text-neutral-70">1 pasang · BRI · 13:48 WIB · Andi</p>
+              <div class="flex flex-wrap items-center gap-gutter-xs pt-gutter-xs">
+                <span data-component-id="badge-warning" data-component-type="badge" data-component-variant="warning" role="status" class="inline-flex items-center gap-gutter-xs px-gutter-sm py-gutter-xs rounded-full bg-warning-container text-on-warning-container font-label text-label-sm">
+                  <span data-design-text-token="label-sm">Perlu dicek</span>
+                </span>
+                <span data-component-id="badge-warning" data-component-type="badge" data-component-variant="warning" role="status" class="inline-flex items-center gap-gutter-xs px-gutter-sm py-gutter-xs rounded-full bg-warning-container text-on-warning-container font-label text-label-sm">
+                  <span data-design-text-token="label-sm">Ongkir menyusul</span>
+                </span>
+              </div>
+            </div>
+          </header>
+          <footer class="flex items-center justify-end gap-gutter-sm pt-gutter-sm border-t border-neutral-20">
+            <button data-component-id="button-primary" data-component-type="button" data-component-variant="primary" type="button" class="inline-flex items-center justify-center gap-gutter-xs px-gutter-lg py-gutter-sm rounded-DEFAULT bg-primary-container text-on-primary-container font-label text-label-md hover:bg-primary transition-colors duration-state-change">
+              <span data-design-text-token="label-md">Periksa Data</span>
+            </button>
+          </footer>
+        </article>
+
+        <!-- Card 4: Dibatalkan -->
+        <article data-component-id="card-action" data-component-type="card" data-component-variant="action" data-status="batal" data-buyer="fajar nugroho" class="trx-card flex flex-col gap-gutter-md p-gutter-lg rounded-md bg-surface-container-low border border-neutral-20">
+          <header class="flex items-start gap-gutter-md">
+            <img src="https://lh3.googleusercontent.com/aida/ALJJyrDPbLwie9MRpmnZ3A8FJR8IKjClT0j1Mw2tqYojO2Jyd-zUbGmszE9ce7GXl0OU0yJnqqOFZNZuFsMWG_xwNrGQAUbX_NdGTyJYkFgGpITBDSdbsp_wxImI3tAla526MBbCF6D2bDuH8HUsMi8duSszmJPq2mY6YUSppLoIbLADWnK6WBqtHtBsbx29QtSx6SBT0v70MLpLRGRGQhE_jmEH_9WZG4_4weKtcHyWuVOmaz4bU0K3lLrD8g" alt="Foto sepatu Fajar Nugroho" class="w-14 h-14 object-cover rounded-DEFAULT shrink-0 bg-surface-container opacity-60">
+            <div class="flex-1 min-w-0 flex flex-col gap-gutter-xs">
+              <div class="flex items-start justify-between gap-gutter-sm">
+                <h2 data-design-text-token="title-md" class="font-title text-title-md text-neutral-70">Fajar Nugroho</h2>
+                <span data-design-text-token="mono-md" class="font-mono text-mono-md text-neutral-70 tabular-nums shrink-0">Rp95.000</span>
+              </div>
+              <p data-design-text-token="label-sm" class="font-label text-label-sm text-neutral-70">1 pasang · GoPay · 13:15 WIB · Andi</p>
+              <div class="flex flex-wrap items-center gap-gutter-xs pt-gutter-xs">
+                <span data-component-id="badge-error" data-component-type="badge" data-component-variant="error" role="status" class="inline-flex items-center gap-gutter-xs px-gutter-sm py-gutter-xs rounded-full bg-error-container text-on-error-container font-label text-label-sm">
+                  <span data-design-text-token="label-sm">Dibatalkan</span>
+                </span>
+              </div>
+            </div>
+          </header>
+          <footer class="flex items-center justify-between gap-gutter-sm pt-gutter-sm border-t border-neutral-20">
+            <span data-design-text-token="label-sm" class="font-label text-label-sm text-neutral-70">Tidak dihitung di laporan</span>
+            <button data-component-id="button-secondary" data-component-type="button" data-component-variant="secondary" type="button" class="inline-flex items-center justify-center gap-gutter-xs px-gutter-md py-gutter-sm rounded-DEFAULT bg-surface-container-high text-on-surface border border-neutral-20 font-label text-label-md hover:bg-surface-container-highest transition-colors duration-state-change">
+              <span data-design-text-token="label-md">Lihat Riwayat</span>
+            </button>
+          </footer>
+        </article>
+
+      </section>
+    </main>
+
+    <!-- Shared Bottom Navigation Bar -->
+    <nav aria-label="Navigasi utama" class="fixed bottom-0 left-0 right-0 z-30 max-w-md mx-auto bg-surface-container-lowest border-t border-neutral-20 px-gutter-xs py-gutter-xs">
+      <ul class="grid grid-cols-5 items-center">
+        <li>
+          <a href="#input" class="flex flex-col items-center justify-center gap-gutter-xs py-gutter-xs text-neutral-70 hover:text-on-surface transition-colors duration-state-change">
+            <span class="material-symbols-outlined text-headline-md" aria-hidden="true">add_box</span>
+            <span data-design-text-token="label-sm" class="font-label text-label-sm">Input</span>
+          </a>
+        </li>
+        <li>
+          <a href="#transaksi" aria-current="page" class="flex flex-col items-center justify-center gap-gutter-xs py-gutter-xs text-primary-container">
+            <span class="material-symbols-outlined text-headline-md" style="font-variation-settings: &#39;FILL&#39; 1;" aria-hidden="true">receipt_long</span>
+            <span data-design-text-token="label-sm" class="font-label text-label-sm">Transaksi</span>
+          </a>
+        </li>
+        <li>
+          <a href="#perlu-dicek" class="relative flex flex-col items-center justify-center gap-gutter-xs py-gutter-xs text-neutral-70 hover:text-on-surface transition-colors duration-state-change">
+            <div class="relative inline-flex">
+              <span class="material-symbols-outlined text-headline-md" aria-hidden="true">fact_check</span>
+              <span data-component-id="badge-numeric" data-component-type="badge" data-component-variant="numeric" aria-hidden="true" class="absolute -top-1 -right-2.5 inline-flex items-center justify-center min-w-5 h-5 px-gutter-xs rounded-full bg-primary-container text-on-primary-container font-mono text-label-sm tabular-nums">4</span>
+            </div>
+            <span data-design-text-token="label-sm" class="font-label text-label-sm">Perlu dicek</span>
+          </a>
+        </li>
+        <li>
+          <a href="#pengiriman" class="flex flex-col items-center justify-center gap-gutter-xs py-gutter-xs text-neutral-70 hover:text-on-surface transition-colors duration-state-change">
+            <span class="material-symbols-outlined text-headline-md" aria-hidden="true">local_shipping</span>
+            <span data-design-text-token="label-sm" class="font-label text-label-sm">Pengiriman</span>
+          </a>
+        </li>
+        <li>
+          <a href="#laporan" class="flex flex-col items-center justify-center gap-gutter-xs py-gutter-xs text-neutral-70 hover:text-on-surface transition-colors duration-state-change">
+            <span class="material-symbols-outlined text-headline-md" aria-hidden="true">analytics</span>
+            <span data-design-text-token="label-sm" class="font-label text-label-sm">Laporan</span>
+          </a>
+        </li>
+      </ul>
+    </nav>
+
+  </div>
+
+  <script>
+    (function () {
+      var tabs = document.querySelectorAll('.filter-tab');
+      var cards = document.querySelectorAll('.trx-card');
+      var searchInput = document.getElementById('search-input');
+      var activeFilter = 'semua';
+
+      function applyFilters() {
+        var query = (searchInput && searchInput.value ? searchInput.value : '').toLowerCase().trim();
+        cards.forEach(function (card) {
+          var status = card.getAttribute('data-status');
+          var buyer = card.getAttribute('data-buyer') || '';
+          var matchStatus = activeFilter === 'semua' || status === activeFilter;
+          var matchQuery = !query || buyer.indexOf(query) !== -1;
+          card.classList.toggle('hidden', !(matchStatus && matchQuery));
+        });
+      }
+
+      tabs.forEach(function (tab) {
+        tab.addEventListener('click', function () {
+          activeFilter = tab.getAttribute('data-filter') || 'semua';
+          tabs.forEach(function (other) {
+            var isMatch = other === tab;
+            other.setAttribute('aria-selected', isMatch ? 'true' : 'false');
+            other.classList.toggle('bg-primary-container', isMatch);
+            other.classList.toggle('text-on-primary-container', isMatch);
+            other.classList.toggle('text-neutral-70', !isMatch);
+          });
+          applyFilters();
+        });
+      });
+
+      if (searchInput) {
+        searchInput.addEventListener('input', applyFilters);
+      }
+    })();
+  </script>
+
+
+</body></html>
