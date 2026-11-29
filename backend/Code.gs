@@ -959,3 +959,97 @@ function appendHistory_(ss, userName, targetId, action, oldValue, newValue) {
     newValue || '',
   ]);
 }
+
+// ============================================================================
+// 7. HELPER MANUAL — Jalankan dari Editor Apps Script
+// ============================================================================
+
+/**
+ * Tambah pengguna baru ke tab Pengguna.
+ * Cara pakai:
+ *   1. Edit 4 variabel di bawah sesuai data pengguna baru.
+ *   2. Di editor Apps Script, pilih fungsi "tambahPengguna" lalu klik Run.
+ *   3. Buka tab Pengguna di Spreadsheet untuk memverifikasi.
+ *
+ * Role yang valid: 'penginput' | 'admin' | 'atasan'
+ */
+function tambahPengguna() {
+  var username = 'nama.pengguna';  // ← GANTI: username untuk login
+  var name     = 'Nama Lengkap';  // ← GANTI: nama tampil di aplikasi
+  var pin      = '123456';        // ← GANTI: PIN 6 digit
+  var role     = 'penginput';     // ← GANTI: penginput / admin / atasan
+
+  // --- Jangan ubah bagian di bawah ini ---
+  if (!username || !name || !pin || pin.length !== 6 || !/^\d{6}$/.test(pin)) {
+    throw new Error('Validasi gagal: username, name harus diisi; PIN harus tepat 6 angka.');
+  }
+  if (!['penginput', 'admin', 'atasan'].includes(role)) {
+    throw new Error('Role tidak valid. Gunakan: penginput / admin / atasan');
+  }
+
+  var ss = SpreadsheetApp.getActiveSpreadsheet();
+  var sheet = ss.getSheetByName(TABS.PENGGUNA);
+  if (!sheet) throw new Error('Tab Pengguna tidak ditemukan. Jalankan setupSpreadsheet() dulu.');
+
+  // Cek duplikat username
+  var rows = sheet.getDataRange().getValues();
+  for (var i = 1; i < rows.length; i++) {
+    if (String(rows[i][1]).trim().toLowerCase() === username.trim().toLowerCase()) {
+      throw new Error('Username "' + username + '" sudah ada di baris ' + (i + 1) + '. Gunakan username lain.');
+    }
+  }
+
+  var newId = 'usr-' + Utilities.getUuid().slice(0, 8);
+  sheet.appendRow([newId, username.trim(), name.trim(), hashPin_(pin), role, true, 0]);
+
+  Logger.log('✅ Pengguna berhasil ditambahkan:');
+  Logger.log('   ID       : ' + newId);
+  Logger.log('   Username : ' + username);
+  Logger.log('   Nama     : ' + name);
+  Logger.log('   Role     : ' + role);
+  Logger.log('   PIN      : ' + pin + ' (tersimpan sebagai hash SHA-256)');
+}
+
+/**
+ * Nonaktifkan pengguna (tidak menghapus data, hanya set active = FALSE).
+ * Cara pakai: ganti nilai "targetUsername", lalu klik Run.
+ */
+function nonaktifkanPengguna() {
+  var targetUsername = 'nama.pengguna'; // ← GANTI: username yang ingin dinonaktifkan
+
+  var ss = SpreadsheetApp.getActiveSpreadsheet();
+  var sheet = ss.getSheetByName(TABS.PENGGUNA);
+  var rows = sheet.getDataRange().getValues();
+  for (var i = 1; i < rows.length; i++) {
+    if (String(rows[i][1]).trim().toLowerCase() === targetUsername.trim().toLowerCase()) {
+      sheet.getRange(i + 1, 6).setValue(false);
+      Logger.log('✅ Pengguna "' + targetUsername + '" berhasil dinonaktifkan (baris ' + (i + 1) + ').');
+      return;
+    }
+  }
+  Logger.log('❌ Username "' + targetUsername + '" tidak ditemukan.');
+}
+
+/**
+ * Reset PIN pengguna yang terkunci atau lupa PIN.
+ * Cara pakai: ganti targetUsername dan newPin, lalu klik Run.
+ */
+function resetPinPengguna() {
+  var targetUsername = 'nama.pengguna'; // ← GANTI: username target
+  var newPin         = '123456';        // ← GANTI: PIN baru 6 digit
+
+  if (!/^\d{6}$/.test(newPin)) throw new Error('PIN baru harus tepat 6 angka.');
+
+  var ss = SpreadsheetApp.getActiveSpreadsheet();
+  var sheet = ss.getSheetByName(TABS.PENGGUNA);
+  var rows = sheet.getDataRange().getValues();
+  for (var i = 1; i < rows.length; i++) {
+    if (String(rows[i][1]).trim().toLowerCase() === targetUsername.trim().toLowerCase()) {
+      sheet.getRange(i + 1, 4).setValue(hashPin_(newPin)); // kolom D = pin_hash
+      sheet.getRange(i + 1, 7).setValue(0);               // kolom G = reset failed_attempts
+      Logger.log('✅ PIN "' + targetUsername + '" berhasil direset. Failed attempts juga direset ke 0.');
+      return;
+    }
+  }
+  Logger.log('❌ Username "' + targetUsername + '" tidak ditemukan.');
+}
