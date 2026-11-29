@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { Badge } from '../components/Badge';
 import { useAppStore } from '../context/AppStore';
+import { pingGasBackend } from '../services/api';
 import { UserRole } from '../types/sales';
 
 const ROLE_OPTIONS: Array<{ value: UserRole; label: string; desc: string }> = [
@@ -26,6 +27,9 @@ export const AdminScreen: React.FC = () => {
     currentUser,
     adminUsers,
     isSyncing,
+    gasUrl,
+    isLiveBackend,
+    updateGasUrl,
     setRoute,
     fetchAdminUsers,
     createUserAccount,
@@ -42,6 +46,11 @@ export const AdminScreen: React.FC = () => {
 
   const [resetTargetId, setResetTargetId] = useState<string | null>(null);
   const [newPinInput, setNewPinInput] = useState('');
+
+  const [showBackend, setShowBackend] = useState(false);
+  const [urlInput, setUrlInput] = useState(gasUrl);
+  const [pingStatus, setPingStatus] = useState<{ ok: boolean; text: string } | null>(null);
+  const [testingPing, setTestingPing] = useState(false);
 
   useEffect(() => {
     if (currentUser?.role === 'admin') {
@@ -82,6 +91,22 @@ export const AdminScreen: React.FC = () => {
     }
     setResetTargetId(null);
     setNewPinInput('');
+  };
+
+  const handleTestPing = async () => {
+    const clean = urlInput.trim();
+    if (!clean) {
+      setPingStatus({ ok: false, text: 'Tempel URL Web App Apps Script terlebih dahulu.' });
+      return;
+    }
+    setTestingPing(true);
+    setPingStatus(null);
+    const res = await pingGasBackend(clean);
+    setTestingPing(false);
+    setPingStatus({
+      ok: res.ok,
+      text: res.ok ? 'Terhubung ke Google Apps Script!' : res.error ?? 'Gagal terhubung.',
+    });
   };
 
   return (
@@ -343,6 +368,91 @@ export const AdminScreen: React.FC = () => {
             );
           })}
         </div>
+      </section>
+
+      {/* Pengaturan Koneksi Backend (Khusus Admin) */}
+      <section
+        aria-labelledby="section-backend-settings"
+        className="flex flex-col gap-gutter-sm p-gutter-md rounded-md bg-surface-container-low border border-neutral-20"
+      >
+        <button
+          type="button"
+          onClick={() => setShowBackend((s) => !s)}
+          className="flex items-center justify-between w-full font-label text-label-md text-on-surface"
+        >
+          <span id="section-backend-settings" className="inline-flex items-center gap-gutter-xs">
+            <span
+              className={`inline-block w-2 h-2 rounded-full ${
+                isLiveBackend ? 'bg-success' : 'bg-warning'
+              }`}
+            />
+            <span>
+              {isLiveBackend ? 'Backend: Google Sheets Aktif' : 'Backend: Mode Demo Lokal'}
+            </span>
+          </span>
+          <span className="material-symbols-outlined text-title-md text-neutral-70" aria-hidden="true">
+            {showBackend ? 'expand_less' : 'settings'}
+          </span>
+        </button>
+
+        {showBackend && (
+          <div className="flex flex-col gap-gutter-sm pt-gutter-sm border-t border-neutral-20">
+            <label className="flex flex-col gap-gutter-xs">
+              <span className="font-label text-label-sm text-neutral-70">
+                URL Web App Google Apps Script
+              </span>
+              <input
+                type="url"
+                placeholder="https://script.google.com/macros/s/.../exec"
+                value={urlInput}
+                onChange={(e) => {
+                  setUrlInput(e.target.value);
+                  setPingStatus(null);
+                }}
+                className="w-full px-gutter-md py-gutter-sm rounded-DEFAULT bg-surface-container-lowest border border-neutral-20 text-on-surface font-mono text-mono-sm placeholder:text-neutral-50 focus:border-primary-container focus:outline-none"
+              />
+            </label>
+
+            {pingStatus && (
+              <p
+                className={`font-label text-label-sm ${
+                  pingStatus.ok ? 'text-success' : 'text-error'
+                }`}
+              >
+                {pingStatus.text}
+              </p>
+            )}
+
+            <div className="grid grid-cols-3 gap-gutter-xs">
+              <button
+                type="button"
+                onClick={handleTestPing}
+                disabled={testingPing}
+                className="py-gutter-xs px-gutter-sm rounded-DEFAULT bg-surface-container-high text-on-surface border border-neutral-20 font-label text-label-sm hover:bg-surface-container-highest"
+              >
+                {testingPing ? 'Menguji...' : 'Uji Koneksi'}
+              </button>
+              <button
+                type="button"
+                onClick={() => updateGasUrl(urlInput)}
+                className="py-gutter-xs px-gutter-sm rounded-DEFAULT bg-primary-container text-on-primary-container font-label text-label-sm hover:bg-primary"
+              >
+                Simpan URL
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  setUrlInput('');
+                  setPingStatus(null);
+                  updateGasUrl('');
+                }}
+                className="py-gutter-xs px-gutter-sm rounded-DEFAULT bg-surface-container text-neutral-80 border border-neutral-20 font-label text-label-sm hover:bg-surface-container-high"
+              >
+                Mode Demo
+              </button>
+            </div>
+          </div>
+        )}
       </section>
     </div>
   );
