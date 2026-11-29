@@ -112,6 +112,7 @@ interface AppStoreValue {
     trackingNumber?: string
   ) => Promise<void>;
   closeSessionAndSaveReport: () => Promise<{ ok: boolean; error?: string; shareUrl?: string }>;
+  openNewSession: () => Promise<{ ok: boolean; error?: string }>;
   resetDemoData: () => void;
 }
 
@@ -927,7 +928,11 @@ export const AppStoreProvider: React.FC<{ children: React.ReactNode }> = ({ chil
     const nowIso = new Date().toISOString();
     const nextMinor = session.reportVersions.length;
     const versionNumber = `v1.${nextMinor}`;
-    const shareUrl = `https://juara.app/l/sesi-${session.number}-${versionNumber.replace('.', '')}`;
+    const baseUrl =
+      typeof window !== 'undefined'
+        ? `${window.location.origin}${window.location.pathname}`
+        : 'https://duwikachek.github.io/kasir/';
+    const shareUrl = `${baseUrl}?sesi=${session.number}&v=${versionNumber}`;
     const readyIds = transactions.filter((t) => t.dataStatus === 'Siap').map((t) => t.id);
 
     if (isLiveBackend && authToken) {
@@ -980,6 +985,58 @@ export const AppStoreProvider: React.FC<{ children: React.ReactNode }> = ({ chil
     transactions,
   ]);
 
+  const openNewSession = useCallback(async (): Promise<{ ok: boolean; error?: string }> => {
+    if (currentUser?.role !== 'admin') {
+      return { ok: false, error: 'Hanya Admin yang berhak membuka sesi baru.' };
+    }
+    if (session.status !== 'Ditutup') {
+      return { ok: false, error: 'Sesi saat ini masih aktif. Tutup sesi terlebih dahulu.' };
+    }
+
+    const nextNumber = session.number + 1;
+    const nowIso = new Date().toISOString();
+
+    if (isLiveBackend && authToken) {
+      try {
+        setIsSyncing(true);
+        const res = await callGasApi(gasUrl, {
+          action: 'openNewSession',
+          token: authToken,
+        });
+        setIsSyncing(false);
+        if (!res.ok) return { ok: false, error: res.error ?? 'Gagal membuka sesi baru.' };
+        const newSesi = res.session as { id: string; number: number; openedAt: string };
+        setSession({
+          id: newSesi.id,
+          number: newSesi.number,
+          openedAt: newSesi.openedAt,
+          status: 'Aktif',
+          reportVersions: [],
+        });
+        setTransactions([]);
+        pushToast('success', `Sesi #${newSesi.number} dibuka. Siap mencatat penjualan baru!`);
+        setRoute('input');
+        return { ok: true };
+      } catch (err) {
+        setIsSyncing(false);
+        return { ok: false, error: err instanceof Error ? err.message : 'Koneksi gagal.' };
+      }
+    }
+
+    // Demo mode: buka sesi baru lokal
+    setSession({
+      id: `sesi-${nextNumber}`,
+      number: nextNumber,
+      openedAt: nowIso,
+      status: 'Aktif',
+      reportVersions: [],
+    });
+    setTransactions([]);
+    pushToast('success', `Sesi #${nextNumber} dibuka. Siap mencatat penjualan baru!`);
+    setRoute('input');
+    return { ok: true };
+  }, [authToken, currentUser, gasUrl, isLiveBackend, pushToast, session.number, session.status]);
+
   const resetDemoData = useCallback(() => {
     localStorage.removeItem(STORAGE_KEY);
     setSession(SEED_SESSION);
@@ -1020,6 +1077,7 @@ export const AppStoreProvider: React.FC<{ children: React.ReactNode }> = ({ chil
     attachSeparateShippingProof,
     updateFulfillmentStage,
     closeSessionAndSaveReport,
+    openNewSession,
     resetDemoData,
   };
 

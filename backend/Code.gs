@@ -147,6 +147,7 @@ function setupSpreadsheet() {
     'Nilai baru',
   ]);
 
+  getOrCreateDriveFolder_();
   var rootFolder = getOrCreateDriveFolder_();
   getOrCreateSubfolder_(rootFolder, 'Bukti Pembayaran');
   getOrCreateSubfolder_(rootFolder, 'Foto Sepatu');
@@ -274,6 +275,8 @@ function doPost(e) {
         return jsonResponse_(withLock_(function () { return handleUpdateFulfillment_(user, body); }));
       case 'closeSession':
         return jsonResponse_(withLock_(function () { return handleCloseSession_(user, body); }));
+      case 'openNewSession':
+        return jsonResponse_(withLock_(function () { return handleOpenNewSession_(user); }));
       case 'storageStatus':
         return jsonResponse_(handleStorageStatus_(user));
       default:
@@ -641,6 +644,7 @@ function saveImageToDrive_(folder, ss, trxId, jenis, fileObj) {
   }
 
   var blob = Utilities.newBlob(Utilities.base64Decode(base64), mime, fileObj.name || trxId + '.jpg');
+  var driveFile = folder.createFile(blob);
   var subName = DRIVE_SUBFOLDER_MAP[jenis];
   var targetFolder = subName ? getOrCreateSubfolder_(folder, subName) : folder;
   var driveFile = targetFolder.createFile(blob);
@@ -880,6 +884,38 @@ function handleCloseSession_(user, body) {
 
   appendHistory_(ss, user.name, sessionId, 'Tutup sesi & simpan laporan ' + body.versionNumber, 'Aktif', 'Ditutup');
   return { ok: true };
+}
+
+function handleOpenNewSession_(user) {
+  if (user.role !== 'admin') {
+    return { ok: false, error: 'Hanya Admin yang berhak membuka sesi baru.' };
+  }
+  var ss = SpreadsheetApp.getActiveSpreadsheet();
+  var sesiSheet = ss.getSheetByName(TABS.SESI);
+  var lastRow = sesiSheet.getLastRow();
+  var currentStatus = String(sesiSheet.getRange(lastRow, 5).getValue());
+  if (currentStatus !== 'Ditutup') {
+    return { ok: false, error: 'Sesi saat ini masih aktif. Tutup sesi terlebih dahulu.' };
+  }
+
+  var currentNum = Number(sesiSheet.getRange(lastRow, 2).getValue() || 0);
+  var nextNumber = currentNum + 1;
+  var newSessionId = 'sesi-' + nextNumber;
+  var nowIso = new Date().toISOString();
+
+  sesiSheet.appendRow([newSessionId, nextNumber, nowIso, '', 'Aktif']);
+  appendHistory_(ss, user.name, newSessionId, 'Buka sesi penjualan baru #' + nextNumber, '', 'Aktif');
+
+  return {
+    ok: true,
+    session: {
+      id: newSessionId,
+      number: nextNumber,
+      openedAt: nowIso,
+      status: 'Aktif',
+      reportVersions: [],
+    },
+  };
 }
 
 function handleStorageStatus_(user) {

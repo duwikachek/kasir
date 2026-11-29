@@ -10,16 +10,20 @@ export const TutupPenjualanScreen: React.FC = () => {
     summary,
     setRoute,
     closeSessionAndSaveReport,
+    openNewSession,
     pushToast,
   } = useAppStore();
 
   const [copied, setCopied] = useState(false);
+  const [openingNew, setOpeningNew] = useState(false);
 
   const pendingOrProcessing = summary.pendingCheckCount + summary.processingCount;
   const canClose = pendingOrProcessing === 0 && currentUser?.role === 'admin';
+  const isClosed = session.status === 'Ditutup';
   const latestVersion = session.reportVersions[session.reportVersions.length - 1];
   const shareUrl =
-    latestVersion?.shareUrl ?? `https://juara.app/l/sesi-${session.number}-v1`;
+    latestVersion?.shareUrl ??
+    `${typeof window !== 'undefined' ? window.location.origin + window.location.pathname : 'https://duwikachek.github.io/kasir/'}?sesi=${session.number}`;
 
   const handleCopy = () => {
     void navigator.clipboard?.writeText(shareUrl);
@@ -32,6 +36,15 @@ export const TutupPenjualanScreen: React.FC = () => {
     const res = await closeSessionAndSaveReport();
     if (!res.ok) {
       pushToast('error', res.error ?? 'Gagal menutup sesi.');
+    }
+  };
+
+  const handleOpenNew = async () => {
+    setOpeningNew(true);
+    const res = await openNewSession();
+    setOpeningNew(false);
+    if (!res.ok) {
+      pushToast('error', res.error ?? 'Gagal membuka sesi baru.');
     }
   };
 
@@ -259,29 +272,66 @@ export const TutupPenjualanScreen: React.FC = () => {
         </p>
       </section>
 
-      {/* 4. Primary CTA: Tutup Sesi Penjualan */}
+      {/* 4. Primary CTA: Tutup Sesi / Buka Sesi Baru */}
       <div className="flex flex-col gap-gutter-sm">
-        <button
-          type="button"
-          disabled={!canClose}
-          onClick={handleClose}
-          className={`w-full inline-flex items-center justify-center gap-gutter-sm px-gutter-xl py-gutter-lg rounded-md font-label text-label-lg transition-all duration-state-change ${
-            canClose
-              ? 'bg-primary-container text-on-primary-container hover:bg-primary active:scale-95'
-              : 'bg-surface-container-high text-neutral-50 cursor-not-allowed'
-          }`}
-        >
-          <span className="material-symbols-outlined text-title-lg" aria-hidden="true">
-            task_alt
-          </span>
-          <span>
-            {session.status === 'Ditutup'
-              ? `Sesi #${session.number} Ditutup · Simpan Versi Baru`
-              : `Tutup Sesi #${session.number} & Simpan Rekap`}
-          </span>
-        </button>
+        {isClosed ? (
+          /* Sesi sudah ditutup → tampilkan pilihan */
+          <>
+            <button
+              type="button"
+              disabled={openingNew || currentUser?.role !== 'admin'}
+              onClick={handleOpenNew}
+              className={`w-full inline-flex items-center justify-center gap-gutter-sm px-gutter-xl py-gutter-lg rounded-md font-label text-label-lg transition-all duration-state-change ${
+                currentUser?.role === 'admin' && !openingNew
+                  ? 'bg-primary text-on-primary hover:opacity-90 active:scale-95'
+                  : 'bg-surface-container-high text-neutral-50 cursor-not-allowed'
+              }`}
+            >
+              <span className="material-symbols-outlined text-title-lg" aria-hidden="true">
+                {openingNew ? 'hourglass_top' : 'add_circle'}
+              </span>
+              <span>{openingNew ? 'Membuka sesi baru…' : `Buka Sesi Baru (#${session.number + 1})`}</span>
+            </button>
+
+            <button
+              type="button"
+              disabled={!canClose}
+              onClick={handleClose}
+              className={`w-full inline-flex items-center justify-center gap-gutter-sm px-gutter-xl py-gutter-md rounded-md font-label text-label-md border transition-all duration-state-change ${
+                canClose
+                  ? 'border-primary-container text-primary hover:bg-surface-container active:scale-95'
+                  : 'border-neutral-20 text-neutral-50 cursor-not-allowed'
+              }`}
+            >
+              <span className="material-symbols-outlined text-body-lg" aria-hidden="true">
+                save
+              </span>
+              <span>Simpan Versi Laporan Baru</span>
+            </button>
+          </>
+        ) : (
+          /* Sesi masih aktif → tombol tutup */
+          <button
+            type="button"
+            disabled={!canClose}
+            onClick={handleClose}
+            className={`w-full inline-flex items-center justify-center gap-gutter-sm px-gutter-xl py-gutter-lg rounded-md font-label text-label-lg transition-all duration-state-change ${
+              canClose
+                ? 'bg-primary-container text-on-primary-container hover:bg-primary active:scale-95'
+                : 'bg-surface-container-high text-neutral-50 cursor-not-allowed'
+            }`}
+          >
+            <span className="material-symbols-outlined text-title-lg" aria-hidden="true">
+              task_alt
+            </span>
+            <span>{`Tutup Sesi #${session.number} & Simpan Rekap`}</span>
+          </button>
+        )}
+
         <p className="font-label text-label-sm text-neutral-70 text-center">
-          Koreksi setelah penutupan akan menyimpan versi laporan baru; versi lama tetap tersimpan.
+          {isClosed
+            ? 'Sesi sudah ditutup. Buka sesi baru untuk mencatat penjualan berikutnya.'
+            : 'Koreksi setelah penutupan akan menyimpan versi laporan baru; versi lama tetap tersimpan.'}
         </p>
       </div>
     </div>
