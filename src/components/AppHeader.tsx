@@ -25,14 +25,12 @@ export const AppHeader: React.FC = () => {
     <header className="sticky top-0 z-30 bg-surface-container-lowest border-b border-neutral-20 px-page-margin py-gutter-md">
       <div className="flex items-center justify-between gap-gutter-sm">
         <div className="flex items-center gap-gutter-sm min-w-0">
-          <div className="w-8 h-8 rounded-DEFAULT bg-primary-container flex items-center justify-center text-on-primary-container shrink-0">
-            <span
-              className="material-symbols-outlined text-title-lg"
-              style={{ fontVariationSettings: "'FILL' 1" }}
-              aria-hidden="true"
-            >
-              bolt
-            </span>
+          <div className="h-9 rounded-DEFAULT bg-black border border-neutral-20 overflow-hidden flex items-center justify-center shrink-0">
+            <img
+              src="./logo.jpg"
+              alt="Juara Sepatu"
+              className="h-full w-auto object-contain"
+            />
           </div>
           <div className="flex flex-col min-w-0">
             <span className="font-headline text-title-md text-on-surface leading-tight truncate">

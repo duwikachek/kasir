@@ -81,14 +81,12 @@ export const LoginScreen: React.FC = () => {
     <div className="min-h-screen flex flex-col justify-between max-w-md mx-auto bg-surface px-page-margin py-gutter-xl">
       {/* Brand Header */}
       <header className="flex flex-col items-center gap-gutter-sm pt-gutter-lg text-center">
-        <div className="w-12 h-12 rounded-md bg-primary-container flex items-center justify-center text-on-primary-container">
-          <span
-            className="material-symbols-outlined text-headline-lg"
-            style={{ fontVariationSettings: "'FILL' 1" }}
-            aria-hidden="true"
-          >
-            bolt
-          </span>
+        <div className="w-56 rounded-md bg-black border border-neutral-20 overflow-hidden shadow-sm">
+          <img
+            src="./logo.jpg"
+            alt="Juara Sepatu Leather Boots"
+            className="w-full h-auto object-contain"
+          />
         </div>
         <div className="flex flex-col gap-gutter-xs">
           <h1 className="font-headline text-headline-lg text-on-surface">Juara Jualan</h1>
