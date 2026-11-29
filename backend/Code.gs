@@ -1206,11 +1206,15 @@ function setupDashboard() {
   sheet.clear();
   sheet.setHiddenGridlines(true);
 
+  // Deteksi pemisah argumen rumus berdasarkan locale Spreadsheet (',' untuk en_*, ';' untuk id_ID dll)
+  var locale = String(ss.getSpreadsheetLocale() || 'id_ID');
+  var sep = locale.indexOf('en_') === 0 ? ',' : ';';
+
   // Atur lebar kolom agar rapi
   sheet.setColumnWidth(1, 250);
-  sheet.setColumnWidth(2, 170);
-  sheet.setColumnWidth(3, 36);
-  sheet.setColumnWidth(4, 230);
+  sheet.setColumnWidth(2, 160);
+  sheet.setColumnWidth(3, 130);
+  sheet.setColumnWidth(4, 220);
   sheet.setColumnWidth(5, 140);
 
   // Banner Judul
@@ -1227,7 +1231,7 @@ function setupDashboard() {
   // Selector Sesi
   sheet.getRange('A3').setValue('Sesi Ditampilkan').setFontWeight('bold').setFontColor('#333333');
   sheet.getRange('B3')
-    .setFormula('=IFERROR(INDEX(Sesi!A2:A, COUNTA(Sesi!A2:A)), "sesi-1")')
+    .setFormula('=IFERROR(INDEX(Sesi!A2:A' + sep + ' COUNTA(Sesi!A2:A))' + sep + ' "sesi-1")')
     .setBackground('#FFF3ED')
     .setFontWeight('bold')
     .setHorizontalAlignment('center')
@@ -1244,7 +1248,7 @@ function setupDashboard() {
 
   sheet.getRange('D3').setValue('Status Sesi').setFontWeight('bold').setFontColor('#333333');
   sheet.getRange('E3')
-    .setFormula('=IFERROR(INDEX(Sesi!E2:E, MATCH(B3, Sesi!A2:A, 0)), "-")')
+    .setFormula('=IFERROR(INDEX(Sesi!E2:E' + sep + ' MATCH(B3' + sep + ' Sesi!A2:A' + sep + ' 0))' + sep + ' "-")')
     .setBackground('#F4F4F6')
     .setFontWeight('bold')
     .setHorizontalAlignment('center')
@@ -1264,11 +1268,31 @@ function setupDashboard() {
   sheet.setRowHeight(5, 28);
 
   var keuanganRows = [
-    ['Penjualan Sepatu', '=SUMIFS(Transaksi!P:P, Transaksi!B:B, $B$3, Transaksi!X:X, "Siap") - SUMIFS(Transaksi!K:K, Transaksi!B:B, $B$3, Transaksi!X:X, "Siap")', '"Rp"#,##0'],
-    ['Total Pasang Terjual', '=SUMIFS(Transaksi!I:I, Transaksi!B:B, $B$3, Transaksi!X:X, "Siap")', '#,##0" psg"'],
-    ['Harga Rata-rata / Pasang', '=IFERROR(B6/B7, 0)', '"Rp"#,##0'],
-    ['Total Diterima (Bukti + Ongkir)', '=SUMIFS(Transaksi!P:P, Transaksi!B:B, $B$3, Transaksi!X:X, "Siap") + SUMIFS(Transaksi!L:L, Transaksi!B:B, $B$3, Transaksi!X:X, "Siap")', '"Rp"#,##0'],
-    ['Total Ongkir (Termasuk + Terpisah)', '=SUMIFS(Transaksi!K:K, Transaksi!B:B, $B$3, Transaksi!X:X, "Siap") + SUMIFS(Transaksi!L:L, Transaksi!B:B, $B$3, Transaksi!X:X, "Siap")', '"Rp"#,##0'],
+    [
+      'Penjualan Sepatu',
+      '=SUMIFS(Transaksi!P:P' + sep + ' Transaksi!B:B' + sep + ' $B$3' + sep + ' Transaksi!X:X' + sep + ' "Siap") - SUMIFS(Transaksi!K:K' + sep + ' Transaksi!B:B' + sep + ' $B$3' + sep + ' Transaksi!X:X' + sep + ' "Siap")',
+      '"Rp"#,##0',
+    ],
+    [
+      'Total Pasang Terjual',
+      '=SUMIFS(Transaksi!I:I' + sep + ' Transaksi!B:B' + sep + ' $B$3' + sep + ' Transaksi!X:X' + sep + ' "Siap")',
+      '#,##0" psg"',
+    ],
+    [
+      'Harga Rata-rata / Pasang',
+      '=IFERROR(B6/B7' + sep + ' 0)',
+      '"Rp"#,##0',
+    ],
+    [
+      'Total Diterima (Bukti + Ongkir)',
+      '=SUMIFS(Transaksi!P:P' + sep + ' Transaksi!B:B' + sep + ' $B$3' + sep + ' Transaksi!X:X' + sep + ' "Siap") + SUMIFS(Transaksi!L:L' + sep + ' Transaksi!B:B' + sep + ' $B$3' + sep + ' Transaksi!X:X' + sep + ' "Siap")',
+      '"Rp"#,##0',
+    ],
+    [
+      'Total Ongkir (Termasuk + Terpisah)',
+      '=SUMIFS(Transaksi!K:K' + sep + ' Transaksi!B:B' + sep + ' $B$3' + sep + ' Transaksi!X:X' + sep + ' "Siap") + SUMIFS(Transaksi!L:L' + sep + ' Transaksi!B:B' + sep + ' $B$3' + sep + ' Transaksi!X:X' + sep + ' "Siap")',
+      '"Rp"#,##0',
+    ],
   ];
 
   for (var i = 0; i < keuanganRows.length; i++) {
@@ -1284,12 +1308,12 @@ function setupDashboard() {
   sheet.getRange('A6:B10').setBorder(true, true, true, true, true, true, '#E2E2E6', SpreadsheetApp.BorderStyle.SOLID);
 
   var opRows = [
-    ['Transaksi Siap', '=COUNTIFS(Transaksi!B:B, $B$3, Transaksi!X:X, "Siap")'],
-    ['Perlu Dicek', '=COUNTIFS(Transaksi!B:B, $B$3, Transaksi!X:X, "Perlu dicek")'],
-    ['Sedang Diproses', '=COUNTIFS(Transaksi!B:B, $B$3, Transaksi!X:X, "Diproses")'],
-    ['Dibatalkan', '=COUNTIFS(Transaksi!B:B, $B$3, Transaksi!X:X, "Dibatalkan")'],
-    ['Dana Belum Dicek', '=COUNTIFS(Transaksi!B:B, $B$3, Transaksi!X:X, "Siap", Transaksi!Y:Y, "Belum dicek")'],
-    ['Pengiriman Belum Selesai', '=COUNTIFS(Transaksi!B:B, $B$3, Transaksi!X:X, "Siap", Transaksi!AA:AA, "<>Selesai")'],
+    ['Transaksi Siap', '=COUNTIFS(Transaksi!B:B' + sep + ' $B$3' + sep + ' Transaksi!X:X' + sep + ' "Siap")'],
+    ['Perlu Dicek', '=COUNTIFS(Transaksi!B:B' + sep + ' $B$3' + sep + ' Transaksi!X:X' + sep + ' "Perlu dicek")'],
+    ['Sedang Diproses', '=COUNTIFS(Transaksi!B:B' + sep + ' $B$3' + sep + ' Transaksi!X:X' + sep + ' "Diproses")'],
+    ['Dibatalkan', '=COUNTIFS(Transaksi!B:B' + sep + ' $B$3' + sep + ' Transaksi!X:X' + sep + ' "Dibatalkan")'],
+    ['Dana Belum Dicek', '=COUNTIFS(Transaksi!B:B' + sep + ' $B$3' + sep + ' Transaksi!X:X' + sep + ' "Siap"' + sep + ' Transaksi!Y:Y' + sep + ' "Belum dicek")'],
+    ['Pengiriman Belum Selesai', '=COUNTIFS(Transaksi!B:B' + sep + ' $B$3' + sep + ' Transaksi!X:X' + sep + ' "Siap"' + sep + ' Transaksi!AA:AA' + sep + ' "<>Selesai")'],
   ];
 
   for (var j = 0; j < opRows.length; j++) {
@@ -1319,9 +1343,9 @@ function setupDashboard() {
   sheet.getRange('B14:D14').setHorizontalAlignment('right');
 
   sheet.getRange('A15')
-    .setFormula('=IFERROR(QUERY(Transaksi!A2:AA, "SELECT G, COUNT(A), SUM(I), SUM(P) WHERE B = \'" & B3 & "\' AND X = \'Siap\' GROUP BY G LABEL G \'\', COUNT(A) \'\', SUM(I) \'\', SUM(P) \'\'", 0), "Belum ada transaksi Siap")');
+    .setFormula('=IFERROR(QUERY(Transaksi!A2:AA' + sep + ' "SELECT G, COUNT(A), SUM(I), SUM(P) WHERE B = \'" & B3 & "\' AND X = \'Siap\' GROUP BY G LABEL G \'\', COUNT(A) \'\', SUM(I) \'\', SUM(P) \'\'"' + sep + ' 0)' + sep + ' "Belum ada transaksi Siap")');
   sheet.getRange('B15:C30').setNumberFormat('#,##0').setHorizontalAlignment('right');
   sheet.getRange('D15:D30').setNumberFormat('"Rp"#,##0').setHorizontalAlignment('right');
 
-  Logger.log('✅ Tab Dashboard siap.');
+  Logger.log('✅ Tab Dashboard siap (locale: ' + locale + ', separator: "' + sep + '").');
 }
