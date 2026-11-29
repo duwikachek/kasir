@@ -23,6 +23,7 @@ var TABS = {
   VERSI: 'Versi Laporan',
   PENGGUNA: 'Pengguna',
   RIWAYAT: 'Riwayat',
+  DASHBOARD: 'Dashboard',
 };
 
 // ============================================================================
@@ -152,7 +153,8 @@ function setupSpreadsheet() {
   getOrCreateSubfolder_(rootFolder, 'Bukti Pembayaran');
   getOrCreateSubfolder_(rootFolder, 'Foto Sepatu');
   getOrCreateSubfolder_(rootFolder, 'Bukti Ongkir');
-  Logger.log('Setup Juara Jualan selesai: 6 tab & folder Drive siap.');
+  setupDashboard();
+  Logger.log('Setup Juara Jualan selesai: 6 tab, Dashboard & folder Drive siap.');
 }
 
 function ensureSheet_(ss, name, headers) {
@@ -1189,4 +1191,137 @@ function resetPinPengguna() {
     }
   }
   Logger.log('❌ Username "' + targetUsername + '" tidak ditemukan.');
+}
+
+/**
+ * Buat atau perbarui tab Dashboard di Google Spreadsheet.
+ * Jalankan fungsi ini sekali dari editor Apps Script (atau otomatis via setupSpreadsheet).
+ */
+function setupDashboard() {
+  var ss = SpreadsheetApp.getActiveSpreadsheet();
+  var sheet = ss.getSheetByName(TABS.DASHBOARD);
+  if (!sheet) {
+    sheet = ss.insertSheet(TABS.DASHBOARD, 0);
+  }
+  sheet.clear();
+  sheet.setHiddenGridlines(true);
+
+  // Atur lebar kolom agar rapi
+  sheet.setColumnWidth(1, 250);
+  sheet.setColumnWidth(2, 170);
+  sheet.setColumnWidth(3, 36);
+  sheet.setColumnWidth(4, 230);
+  sheet.setColumnWidth(5, 140);
+
+  // Banner Judul
+  sheet.getRange('A1:E1').merge()
+    .setValue('JUARA SEPATU — DASHBOARD LAPORAN')
+    .setBackground('#131315')
+    .setFontColor('#FFB59A')
+    .setFontWeight('bold')
+    .setFontSize(14)
+    .setHorizontalAlignment('left')
+    .setVerticalAlignment('middle');
+  sheet.setRowHeight(1, 40);
+
+  // Selector Sesi
+  sheet.getRange('A3').setValue('Sesi Ditampilkan').setFontWeight('bold').setFontColor('#333333');
+  sheet.getRange('B3')
+    .setFormula('=IFERROR(INDEX(Sesi!A2:A, COUNTA(Sesi!A2:A)), "sesi-1")')
+    .setBackground('#FFF3ED')
+    .setFontWeight('bold')
+    .setHorizontalAlignment('center')
+    .setBorder(true, true, true, true, false, false, '#FF6B35', SpreadsheetApp.BorderStyle.SOLID);
+
+  var sesiSheet = ss.getSheetByName(TABS.SESI);
+  if (sesiSheet) {
+    var rule = SpreadsheetApp.newDataValidation()
+      .requireValueInRange(sesiSheet.getRange('A2:A100'), true)
+      .setAllowInvalid(true)
+      .build();
+    sheet.getRange('B3').setDataValidation(rule);
+  }
+
+  sheet.getRange('D3').setValue('Status Sesi').setFontWeight('bold').setFontColor('#333333');
+  sheet.getRange('E3')
+    .setFormula('=IFERROR(INDEX(Sesi!E2:E, MATCH(B3, Sesi!A2:A, 0)), "-")')
+    .setBackground('#F4F4F6')
+    .setFontWeight('bold')
+    .setHorizontalAlignment('center')
+    .setBorder(true, true, true, true, false, false, '#CCCCCC', SpreadsheetApp.BorderStyle.SOLID);
+
+  // Header Section
+  sheet.getRange('A5:B5').merge()
+    .setValue('RINGKASAN KEUANGAN (STATUS SIAP)')
+    .setBackground('#1F1F23')
+    .setFontColor('#FFFFFF')
+    .setFontWeight('bold');
+  sheet.getRange('D5:E5').merge()
+    .setValue('STATUS OPERASIONAL')
+    .setBackground('#1F1F23')
+    .setFontColor('#FFFFFF')
+    .setFontWeight('bold');
+  sheet.setRowHeight(5, 28);
+
+  var keuanganRows = [
+    ['Penjualan Sepatu', '=SUMIFS(Transaksi!P:P, Transaksi!B:B, $B$3, Transaksi!X:X, "Siap") - SUMIFS(Transaksi!K:K, Transaksi!B:B, $B$3, Transaksi!X:X, "Siap")', '"Rp"#,##0'],
+    ['Total Pasang Terjual', '=SUMIFS(Transaksi!I:I, Transaksi!B:B, $B$3, Transaksi!X:X, "Siap")', '#,##0" psg"'],
+    ['Harga Rata-rata / Pasang', '=IFERROR(B6/B7, 0)', '"Rp"#,##0'],
+    ['Total Diterima (Bukti + Ongkir)', '=SUMIFS(Transaksi!P:P, Transaksi!B:B, $B$3, Transaksi!X:X, "Siap") + SUMIFS(Transaksi!L:L, Transaksi!B:B, $B$3, Transaksi!X:X, "Siap")', '"Rp"#,##0'],
+    ['Total Ongkir (Termasuk + Terpisah)', '=SUMIFS(Transaksi!K:K, Transaksi!B:B, $B$3, Transaksi!X:X, "Siap") + SUMIFS(Transaksi!L:L, Transaksi!B:B, $B$3, Transaksi!X:X, "Siap")', '"Rp"#,##0'],
+  ];
+
+  for (var i = 0; i < keuanganRows.length; i++) {
+    var rowNum = 6 + i;
+    sheet.getRange(rowNum, 1).setValue(keuanganRows[i][0]).setBackground('#FAFAFB');
+    sheet.getRange(rowNum, 2)
+      .setFormula(keuanganRows[i][1])
+      .setNumberFormat(keuanganRows[i][2])
+      .setFontWeight(i === 0 || i === 3 ? 'bold' : 'normal')
+      .setHorizontalAlignment('right')
+      .setBackground('#FAFAFB');
+  }
+  sheet.getRange('A6:B10').setBorder(true, true, true, true, true, true, '#E2E2E6', SpreadsheetApp.BorderStyle.SOLID);
+
+  var opRows = [
+    ['Transaksi Siap', '=COUNTIFS(Transaksi!B:B, $B$3, Transaksi!X:X, "Siap")'],
+    ['Perlu Dicek', '=COUNTIFS(Transaksi!B:B, $B$3, Transaksi!X:X, "Perlu dicek")'],
+    ['Sedang Diproses', '=COUNTIFS(Transaksi!B:B, $B$3, Transaksi!X:X, "Diproses")'],
+    ['Dibatalkan', '=COUNTIFS(Transaksi!B:B, $B$3, Transaksi!X:X, "Dibatalkan")'],
+    ['Dana Belum Dicek', '=COUNTIFS(Transaksi!B:B, $B$3, Transaksi!X:X, "Siap", Transaksi!Y:Y, "Belum dicek")'],
+    ['Pengiriman Belum Selesai', '=COUNTIFS(Transaksi!B:B, $B$3, Transaksi!X:X, "Siap", Transaksi!AA:AA, "<>Selesai")'],
+  ];
+
+  for (var j = 0; j < opRows.length; j++) {
+    var rNum = 6 + j;
+    sheet.getRange(rNum, 4).setValue(opRows[j][0]).setBackground('#FAFAFB');
+    sheet.getRange(rNum, 5)
+      .setFormula(opRows[j][1])
+      .setNumberFormat('#,##0')
+      .setFontWeight('bold')
+      .setHorizontalAlignment('right')
+      .setBackground('#FAFAFB');
+  }
+  sheet.getRange('D6:E11').setBorder(true, true, true, true, true, true, '#E2E2E6', SpreadsheetApp.BorderStyle.SOLID);
+
+  // Rekap per Penginput
+  sheet.getRange('A13:D13').merge()
+    .setValue('REKAP PER PENGINPUT (STATUS SIAP)')
+    .setBackground('#1F1F23')
+    .setFontColor('#FFFFFF')
+    .setFontWeight('bold');
+  sheet.setRowHeight(13, 28);
+
+  sheet.getRange('A14:D14')
+    .setValues([['Nama Penginput', 'Jumlah Transaksi', 'Total Pasang', 'Total Nominal']])
+    .setBackground('#ECECEF')
+    .setFontWeight('bold');
+  sheet.getRange('B14:D14').setHorizontalAlignment('right');
+
+  sheet.getRange('A15')
+    .setFormula('=IFERROR(QUERY(Transaksi!A2:AA, "SELECT G, COUNT(A), SUM(I), SUM(P) WHERE B = \'" & B3 & "\' AND X = \'Siap\' GROUP BY G LABEL G \'\', COUNT(A) \'\', SUM(I) \'\', SUM(P) \'\'", 0), "Belum ada transaksi Siap")');
+  sheet.getRange('B15:C30').setNumberFormat('#,##0').setHorizontalAlignment('right');
+  sheet.getRange('D15:D30').setNumberFormat('"Rp"#,##0').setHorizontalAlignment('right');
+
+  Logger.log('✅ Tab Dashboard siap.');
 }
