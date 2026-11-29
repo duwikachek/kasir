@@ -147,7 +147,10 @@ function setupSpreadsheet() {
     'Nilai baru',
   ]);
 
-  getOrCreateDriveFolder_();
+  var rootFolder = getOrCreateDriveFolder_();
+  getOrCreateSubfolder_(rootFolder, 'Bukti Pembayaran');
+  getOrCreateSubfolder_(rootFolder, 'Foto Sepatu');
+  getOrCreateSubfolder_(rootFolder, 'Bukti Ongkir');
   Logger.log('Setup Juara Jualan selesai: 6 tab & folder Drive siap.');
 }
 
@@ -168,6 +171,52 @@ function getOrCreateDriveFolder_() {
   }
   // Privat secara default (tidak dibuka ke publik)
   return DriveApp.createFolder(CONFIG.DRIVE_FOLDER_NAME);
+}
+
+var DRIVE_SUBFOLDER_MAP = {
+  'bukti pembayaran': 'Bukti Pembayaran',
+  'foto sepatu': 'Foto Sepatu',
+  'bukti ongkir': 'Bukti Ongkir',
+};
+
+function getOrCreateSubfolder_(parentFolder, name) {
+  var folders = parentFolder.getFoldersByName(name);
+  if (folders.hasNext()) {
+    return folders.next();
+  }
+  return parentFolder.createFolder(name);
+}
+
+/**
+ * Opsional: jalankan sekali dari editor Apps Script untuk memindahkan
+ * file lama yang tercatat di tab `File` ke masing-masing subfolder.
+ */
+function organizeExistingDriveFiles() {
+  var ss = SpreadsheetApp.getActiveSpreadsheet();
+  var sheet = ss.getSheetByName(TABS.FILE);
+  if (!sheet || sheet.getLastRow() <= 1) return;
+
+  var rootFolder = getOrCreateDriveFolder_();
+  var rows = sheet.getRange(2, 1, sheet.getLastRow() - 1, 9).getValues();
+  var moved = 0;
+
+  for (var i = 0; i < rows.length; i++) {
+    var jenis = String(rows[i][2] || '').trim();
+    var status = String(rows[i][4] || '').trim();
+    var fileId = String(rows[i][6] || '').trim();
+    var subName = DRIVE_SUBFOLDER_MAP[jenis];
+    if (!fileId || !subName || status === 'Terhapus') continue;
+
+    try {
+      var file = DriveApp.getFileById(fileId);
+      var targetFolder = getOrCreateSubfolder_(rootFolder, subName);
+      file.moveTo(targetFolder);
+      moved++;
+    } catch (err) {
+      Logger.log('Lewati file ' + fileId + ': ' + err);
+    }
+  }
+  Logger.log('Berhasil merapikan ' + moved + ' file ke subfolder.');
 }
 
 // ============================================================================
@@ -592,7 +641,9 @@ function saveImageToDrive_(folder, ss, trxId, jenis, fileObj) {
   }
 
   var blob = Utilities.newBlob(Utilities.base64Decode(base64), mime, fileObj.name || trxId + '.jpg');
-  var driveFile = folder.createFile(blob);
+  var subName = DRIVE_SUBFOLDER_MAP[jenis];
+  var targetFolder = subName ? getOrCreateSubfolder_(folder, subName) : folder;
+  var driveFile = targetFolder.createFile(blob);
   var fileRowId = 'file-' + Utilities.getUuid().slice(0, 8);
   var nowIso = new Date().toISOString();
 
