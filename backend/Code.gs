@@ -84,7 +84,7 @@ function setupSpreadsheet() {
     'Status',
   ]);
   if (sesiSheet.getLastRow() === 1) {
-    sesiSheet.appendRow(['sesi-1', 1, new Date().toISOString(), '', 'Aktif']);
+    sesiSheet.appendRow(['sesi-1', 1, nowWibIso_(), '', 'Aktif']);
   }
 
   ensureSheet_(ss, TABS.VERSI, [
@@ -227,7 +227,7 @@ function organizeExistingDriveFiles() {
 function doGet(e) {
   var action = (e && e.parameter && e.parameter.action) || 'ping';
   if (action === 'ping') {
-    return jsonResponse_({ ok: true, service: 'Juara Jualan GAS Backend', time: new Date().toISOString() });
+    return jsonResponse_({ ok: true, service: 'Juara Jualan GAS Backend', time: nowWibIso_() });
   }
   if (action === 'image' && e.parameter.fileId) {
     return servePrivateImage_(e.parameter.fileId, e.parameter.token);
@@ -573,7 +573,7 @@ function handleCreateTransaction_(user, body) {
     }
   }
 
-  var nowIso = new Date().toISOString();
+  var nowIso = nowWibIso_();
   var seq = trxSheet.getLastRow() + 100;
   var trxId = 'TRX-' + Utilities.formatDate(new Date(), 'Asia/Jakarta', 'yyyyMMdd') + '-' + seq;
   var folder = getOrCreateDriveFolder_();
@@ -657,7 +657,7 @@ function saveImageToDrive_(folder, ss, trxId, jenis, fileObj) {
   var targetFolder = subName ? getOrCreateSubfolder_(folder, subName) : folder;
   var driveFile = targetFolder.createFile(blob);
   var fileRowId = 'file-' + Utilities.getUuid().slice(0, 8);
-  var nowIso = new Date().toISOString();
+  var nowIso = nowWibIso_();
 
   ss.getSheetByName(TABS.FILE).appendRow([
     fileRowId,
@@ -698,7 +698,7 @@ function handleUpdateOcrAndStatus_(user, body) {
   var idx = findTrxRowIndex_(sheet, body.id);
   if (idx === -1) return { ok: false, error: 'Transaksi tidak ditemukan.' };
 
-  var nowIso = new Date().toISOString();
+  var nowIso = nowWibIso_();
   var ocr = body.ocr || {};
   var nextStatus = String(body.dataStatus || 'Perlu dicek');
   var curVersion = Number(sheet.getRange(idx, 5).getValue() || 1);
@@ -733,7 +733,7 @@ function handleApproveChecked_(user, body) {
     return { ok: false, error: 'Data telah diubah oleh pengguna lain. Muat ulang sebelum menyimpan.' };
   }
 
-  var nowIso = new Date().toISOString();
+  var nowIso = nowWibIso_();
   var oldNominal = sheet.getRange(idx, 16).getValue();
 
   sheet.getRange(idx, 4).setValue(nowIso);
@@ -772,7 +772,7 @@ function handleUpdateDetails_(user, body) {
   }
 
   var oldBuyer = sheet.getRange(idx, 8).getValue();
-  sheet.getRange(idx, 4).setValue(new Date().toISOString());
+  sheet.getRange(idx, 4).setValue(nowWibIso_());
   sheet.getRange(idx, 5).setValue(curVersion + 1);
   sheet.getRange(idx, 8).setValue(String(body.buyerName || oldBuyer));
   sheet.getRange(idx, 9).setValue(Math.max(1, Number(body.pairCount || 1)));
@@ -796,7 +796,7 @@ function handleCancelTransaction_(user, body) {
   }
 
   var oldStatus = sheet.getRange(idx, 24).getValue();
-  sheet.getRange(idx, 4).setValue(new Date().toISOString());
+  sheet.getRange(idx, 4).setValue(nowWibIso_());
   sheet.getRange(idx, 5).setValue(curVersion + 1);
   sheet.getRange(idx, 24).setValue('Dibatalkan');
   sheet.getRange(idx, 27).setValue('Selesai');
@@ -816,7 +816,7 @@ function handleMarkFunds_(user, body) {
 
   var curVersion = Number(sheet.getRange(idx, 5).getValue() || 1);
   var col = body.target === 'shipping' ? 14 : 25;
-  sheet.getRange(idx, 4).setValue(new Date().toISOString());
+  sheet.getRange(idx, 4).setValue(nowWibIso_());
   sheet.getRange(idx, 5).setValue(curVersion + 1);
   sheet.getRange(idx, col).setValue('Dana sudah masuk');
 
@@ -835,7 +835,7 @@ function handleAttachShipping_(user, body) {
   var fileInfo = saveImageToDrive_(folder, ss, body.id, 'bukti ongkir', body.proof);
   var curVersion = Number(sheet.getRange(idx, 5).getValue() || 1);
 
-  sheet.getRange(idx, 4).setValue(new Date().toISOString());
+  sheet.getRange(idx, 4).setValue(nowWibIso_());
   sheet.getRange(idx, 5).setValue(curVersion + 1);
   sheet.getRange(idx, 12).setValue(Number(body.amount || 0));
   sheet.getRange(idx, 13).setValue('Lengkap');
@@ -855,7 +855,7 @@ function handleUpdateFulfillment_(user, body) {
   var curVersion = Number(sheet.getRange(idx, 5).getValue() || 1);
   var oldStage = sheet.getRange(idx, 27).getValue();
 
-  sheet.getRange(idx, 4).setValue(new Date().toISOString());
+  sheet.getRange(idx, 4).setValue(nowWibIso_());
   sheet.getRange(idx, 5).setValue(curVersion + 1);
   sheet.getRange(idx, 27).setValue(String(body.stage));
   if (body.trackingNumber !== undefined) {
@@ -874,7 +874,7 @@ function handleCloseSession_(user, body) {
   var sesiSheet = ss.getSheetByName(TABS.SESI);
   var lastRow = sesiSheet.getLastRow();
   var sessionId = String(sesiSheet.getRange(lastRow, 1).getValue());
-  var nowIso = new Date().toISOString();
+  var nowIso = nowWibIso_();
 
   sesiSheet.getRange(lastRow, 4).setValue(nowIso);
   sesiSheet.getRange(lastRow, 5).setValue('Ditutup');
@@ -909,7 +909,7 @@ function handleOpenNewSession_(user) {
   var currentNum = Number(sesiSheet.getRange(lastRow, 2).getValue() || 0);
   var nextNumber = currentNum + 1;
   var newSessionId = 'sesi-' + nextNumber;
-  var nowIso = new Date().toISOString();
+  var nowIso = nowWibIso_();
 
   sesiSheet.appendRow([newSessionId, nextNumber, nowIso, '', 'Aktif']);
   appendHistory_(ss, user.name, newSessionId, 'Buka sesi penjualan baru #' + nextNumber, '', 'Aktif');
@@ -1081,10 +1081,14 @@ function findTrxRowIndex_(sheet, trxId) {
   return -1;
 }
 
+function nowWibIso_() {
+  return Utilities.formatDate(new Date(), 'Asia/Jakarta', "yyyy-MM-dd'T'HH:mm:ss'+07:00'");
+}
+
 function appendHistory_(ss, userName, targetId, action, oldValue, newValue) {
   ss.getSheetByName(TABS.RIWAYAT).appendRow([
     'hist-' + Utilities.getUuid().slice(0, 8),
-    new Date().toISOString(),
+    nowWibIso_(),
     userName,
     targetId,
     action,
