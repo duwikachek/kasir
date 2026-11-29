@@ -109,28 +109,28 @@ function setupSpreadsheet() {
   if (userSheet.getLastRow() === 1) {
     // Akun default sesuai PRD: 1 Admin, 1 Penginput, 1 Atasan (ubah PIN setelah setup!)
     userSheet.appendRow([
-      'usr-sari',
-      'sari.admin',
-      'Sari',
+      'usr-asrul',
+      'asrul.pengiriman',
+      'Asrul',
       hashPin_('112233'),
       'admin',
       true,
       0,
     ]);
     userSheet.appendRow([
-      'usr-andi',
-      'andi.penginput',
-      'Andi',
+      'usr-vinay',
+      'vinay.admin',
+      'Vinay',
       hashPin_('123456'),
       'penginput',
       true,
       0,
     ]);
     userSheet.appendRow([
-      'usr-bos',
-      'budi.atasan',
-      'Pak Budi',
-      hashPin_('654321'),
+      'usr-juarasepatu',
+      'juarasepatu',
+      'Juara Sepatu',
+      hashPin_('050608'),
       'atasan',
       true,
       0,

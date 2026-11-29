@@ -4,7 +4,7 @@ import { pingGasBackend } from '../services/api';
 
 export const LoginScreen: React.FC = () => {
   const { accounts, login, gasUrl, isLiveBackend, isSyncing, updateGasUrl } = useAppStore();
-  const [username, setUsername] = useState('andi.penginput');
+  const [username, setUsername] = useState('vinay.admin');
   const [pin, setPin] = useState('');
   const [showPin, setShowPin] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);

@@ -33,6 +33,6 @@ Anda bisa menghubungkannya dengan salah satu dari 2 cara:
 
 ## Akun Default Setelah Setup
 Ubah PIN default di tab `Pengguna` (gunakan hash SHA-256 atau tambah user lewat Admin):
-- **Admin**: `sari.admin` · PIN `112233`
-- **Penginput**: `andi.penginput` · PIN `123456`
-- **Atasan**: `budi.atasan` · PIN `654321`
+- **Admin**: `asrul.pengiriman` · PIN `112233`
+- **Penginput**: `vinay.admin` · PIN `123456`
+- **Atasan**: `juarasepatu` · PIN `050608`
