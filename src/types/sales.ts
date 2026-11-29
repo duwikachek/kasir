@@ -7,6 +7,7 @@ export interface UserAccount {
   pin: string; // 6 digits
   role: UserRole;
   active: boolean;
+  failedAttempts?: number;
 }
 
 export type ShippingType = 'termasuk' | 'terpisah' | 'tanpa';
@@ -127,4 +128,5 @@ export type AppRoute =
   | 'perlu-dicek'
   | 'pengiriman'
   | 'laporan'
-  | 'tutup-penjualan';
+  | 'tutup-penjualan'
+  | 'admin';

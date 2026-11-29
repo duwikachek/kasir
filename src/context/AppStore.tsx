@@ -20,6 +20,7 @@ import {
   ShippingType,
   Transaction,
   UserAccount,
+  UserRole,
 } from '../types/sales';
 import { calculateReportSummary, evaluateTransactionRules } from '../utils/calculations';
 
@@ -113,6 +114,16 @@ interface AppStoreValue {
   ) => Promise<void>;
   closeSessionAndSaveReport: () => Promise<{ ok: boolean; error?: string; shareUrl?: string }>;
   openNewSession: () => Promise<{ ok: boolean; error?: string }>;
+  adminUsers: UserAccount[];
+  fetchAdminUsers: () => Promise<void>;
+  createUserAccount: (input: {
+    username: string;
+    name: string;
+    pin: string;
+    role: UserRole;
+  }) => Promise<{ ok: boolean; error?: string }>;
+  toggleUserActive: (id: string, active: boolean) => Promise<{ ok: boolean; error?: string }>;
+  resetUserPin: (id: string, newPin: string) => Promise<{ ok: boolean; error?: string }>;
   resetDemoData: () => void;
 }
 
@@ -153,7 +164,8 @@ export const AppStoreProvider: React.FC<{ children: React.ReactNode }> = ({ chil
   const [toasts, setToasts] = useState<ToastMessage[]>([]);
   const [isSyncing, setIsSyncing] = useState(false);
 
-  const accounts = SEED_ACCOUNTS;
+  const [accounts, setAccounts] = useState<UserAccount[]>(SEED_ACCOUNTS);
+  const [adminUsers, setAdminUsers] = useState<UserAccount[]>(SEED_ACCOUNTS);
   const isLiveBackend = Boolean(gasUrl);
 
   const currentUser = useMemo(() => {
@@ -1039,11 +1051,178 @@ export const AppStoreProvider: React.FC<{ children: React.ReactNode }> = ({ chil
 
   const resetDemoData = useCallback(() => {
     localStorage.removeItem(STORAGE_KEY);
+    setAccounts(SEED_ACCOUNTS);
+    setAdminUsers(SEED_ACCOUNTS);
     setSession(SEED_SESSION);
     setTransactions(SEED_TRANSACTIONS);
     setFailedAttempts({});
     pushToast('info', 'Data demo dikembalikan ke kondisi awal.');
   }, [pushToast]);
+
+  const fetchAdminUsers = useCallback(async () => {
+    if (currentUser?.role !== 'admin') return;
+    if (!isLiveBackend || !authToken) {
+      setAdminUsers(accounts);
+      return;
+    }
+    try {
+      setIsSyncing(true);
+      const res = await callGasApi(gasUrl, { action: 'listUsers', token: authToken });
+      setIsSyncing(false);
+      if (res.ok && Array.isArray(res.users)) {
+        setAdminUsers(res.users as UserAccount[]);
+      } else {
+        pushToast('error', res.error ?? 'Gagal memuat daftar pengguna.');
+      }
+    } catch (err) {
+      setIsSyncing(false);
+      pushToast('error', err instanceof Error ? err.message : 'Koneksi gagal.');
+    }
+  }, [accounts, authToken, currentUser?.role, gasUrl, isLiveBackend, pushToast]);
+
+  const createUserAccount = useCallback(
+    async (input: {
+      username: string;
+      name: string;
+      pin: string;
+      role: UserRole;
+    }): Promise<{ ok: boolean; error?: string }> => {
+      if (currentUser?.role !== 'admin') {
+        return { ok: false, error: 'Hanya Admin yang dapat menambah pengguna.' };
+      }
+      const cleanUsername = input.username.trim().toLowerCase();
+      const cleanName = input.name.trim();
+      const cleanPin = input.pin.trim();
+      if (!cleanUsername || !cleanName) {
+        return { ok: false, error: 'Username dan nama tampilan wajib diisi.' };
+      }
+      if (!/^\d{6}$/.test(cleanPin)) {
+        return { ok: false, error: 'PIN harus tepat 6 digit angka.' };
+      }
+
+      if (isLiveBackend && authToken) {
+        try {
+          setIsSyncing(true);
+          const res = await callGasApi(gasUrl, {
+            action: 'createUser',
+            token: authToken,
+            username: cleanUsername,
+            name: cleanName,
+            pin: cleanPin,
+            role: input.role,
+          });
+          setIsSyncing(false);
+          if (!res.ok) return { ok: false, error: res.error ?? 'Gagal menambah pengguna.' };
+          const created = res.user as UserAccount;
+          setAdminUsers((prev) => [...prev, created]);
+          pushToast('success', `Pengguna @${created.username} ditambahkan.`);
+          return { ok: true };
+        } catch (err) {
+          setIsSyncing(false);
+          return { ok: false, error: err instanceof Error ? err.message : 'Koneksi gagal.' };
+        }
+      }
+
+      if (accounts.some((a) => a.username.toLowerCase() === cleanUsername)) {
+        return { ok: false, error: `Username "${cleanUsername}" sudah terdaftar.` };
+      }
+      const newAcc: UserAccount = {
+        id: `usr-${Date.now()}`,
+        username: cleanUsername,
+        name: cleanName,
+        pin: cleanPin,
+        role: input.role,
+        active: true,
+        failedAttempts: 0,
+      };
+      setAccounts((prev) => [...prev, newAcc]);
+      setAdminUsers((prev) => [...prev, newAcc]);
+      pushToast('success', `Pengguna @${newAcc.username} ditambahkan.`);
+      return { ok: true };
+    },
+    [accounts, authToken, currentUser?.role, gasUrl, isLiveBackend, pushToast]
+  );
+
+  const toggleUserActive = useCallback(
+    async (id: string, active: boolean): Promise<{ ok: boolean; error?: string }> => {
+      if (currentUser?.role !== 'admin') {
+        return { ok: false, error: 'Hanya Admin yang dapat mengubah status pengguna.' };
+      }
+      if (id === currentUser.id) {
+        return { ok: false, error: 'Tidak bisa menonaktifkan akun sendiri.' };
+      }
+
+      if (isLiveBackend && authToken) {
+        try {
+          setIsSyncing(true);
+          const res = await callGasApi(gasUrl, {
+            action: 'toggleUserActive',
+            token: authToken,
+            id,
+            active,
+          });
+          setIsSyncing(false);
+          if (!res.ok) return { ok: false, error: res.error ?? 'Gagal mengubah status.' };
+        } catch (err) {
+          setIsSyncing(false);
+          return { ok: false, error: err instanceof Error ? err.message : 'Koneksi gagal.' };
+        }
+      }
+
+      const updater = (list: UserAccount[]) =>
+        list.map((u) =>
+          u.id === id ? { ...u, active, failedAttempts: active ? 0 : u.failedAttempts } : u
+        );
+      setAccounts(updater);
+      setAdminUsers(updater);
+      pushToast('info', active ? 'Pengguna diaktifkan kembali.' : 'Pengguna dinonaktifkan.');
+      return { ok: true };
+    },
+    [authToken, currentUser?.id, currentUser?.role, gasUrl, isLiveBackend, pushToast]
+  );
+
+  const resetUserPin = useCallback(
+    async (id: string, newPin: string): Promise<{ ok: boolean; error?: string }> => {
+      if (currentUser?.role !== 'admin') {
+        return { ok: false, error: 'Hanya Admin yang dapat mereset PIN.' };
+      }
+      const cleanPin = newPin.trim();
+      if (!/^\d{6}$/.test(cleanPin)) {
+        return { ok: false, error: 'PIN baru harus tepat 6 digit angka.' };
+      }
+
+      if (isLiveBackend && authToken) {
+        try {
+          setIsSyncing(true);
+          const res = await callGasApi(gasUrl, {
+            action: 'resetUserPin',
+            token: authToken,
+            id,
+            newPin: cleanPin,
+          });
+          setIsSyncing(false);
+          if (!res.ok) return { ok: false, error: res.error ?? 'Gagal mereset PIN.' };
+        } catch (err) {
+          setIsSyncing(false);
+          return { ok: false, error: err instanceof Error ? err.message : 'Koneksi gagal.' };
+        }
+      }
+
+      const updater = (list: UserAccount[]) =>
+        list.map((u) => (u.id === id ? { ...u, pin: cleanPin, failedAttempts: 0 } : u));
+      setAccounts(updater);
+      setAdminUsers(updater);
+      setFailedAttempts((prev) => {
+        const next = { ...prev };
+        const target = accounts.find((a) => a.id === id);
+        if (target) delete next[target.username];
+        return next;
+      });
+      pushToast('success', 'PIN berhasil diperbarui & kunci dibuka.');
+      return { ok: true };
+    },
+    [accounts, authToken, currentUser?.role, gasUrl, isLiveBackend, pushToast]
+  );
 
   const ocrActiveCount = useMemo(
     () => transactions.filter((t) => t.dataStatus === 'Diproses').length,
@@ -1078,6 +1257,11 @@ export const AppStoreProvider: React.FC<{ children: React.ReactNode }> = ({ chil
     updateFulfillmentStage,
     closeSessionAndSaveReport,
     openNewSession,
+    adminUsers,
+    fetchAdminUsers,
+    createUserAccount,
+    toggleUserActive,
+    resetUserPin,
     resetDemoData,
   };
 

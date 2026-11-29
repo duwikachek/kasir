@@ -3,6 +3,7 @@ import { AppHeader } from './components/AppHeader';
 import { BottomNav } from './components/BottomNav';
 import { ToastContainer } from './components/ToastContainer';
 import { AppStoreProvider, useAppStore } from './context/AppStore';
+import { AdminScreen } from './screens/AdminScreen';
 import { InputScreen } from './screens/InputScreen';
 import { LaporanScreen } from './screens/LaporanScreen';
 import { LoginScreen } from './screens/LoginScreen';
@@ -34,6 +35,7 @@ const AppShell: React.FC = () => {
         {route === 'pengiriman' && <PengirimanScreen />}
         {route === 'laporan' && <LaporanScreen />}
         {route === 'tutup-penjualan' && <TutupPenjualanScreen />}
+        {route === 'admin' && <AdminScreen />}
       </main>
       <BottomNav />
     </div>

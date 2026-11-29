@@ -11,6 +11,8 @@ export const AppHeader: React.FC = () => {
   const {
     currentUser,
     session,
+    route,
+    setRoute,
     ocrActiveCount,
     isLiveBackend,
     isSyncing,
@@ -87,6 +89,24 @@ export const AppHeader: React.FC = () => {
             >
               <span className="material-symbols-outlined text-body-lg" aria-hidden="true">
                 restart_alt
+              </span>
+            </button>
+          )}
+
+          {currentUser.role === 'admin' && (
+            <button
+              type="button"
+              onClick={() => setRoute(route === 'admin' ? 'input' : 'admin')}
+              title="Kelola Pengguna (Admin)"
+              aria-label="Kelola Pengguna (Admin)"
+              className={`inline-flex items-center justify-center w-8 h-8 rounded-DEFAULT border transition-colors duration-state-change ${
+                route === 'admin'
+                  ? 'bg-primary-container text-on-primary-container border-primary-container'
+                  : 'bg-surface-container text-neutral-70 hover:text-on-surface hover:bg-surface-container-high border-neutral-20'
+              }`}
+            >
+              <span className="material-symbols-outlined text-body-lg" aria-hidden="true">
+                manage_accounts
               </span>
             </button>
           )}

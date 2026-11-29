@@ -277,6 +277,14 @@ function doPost(e) {
         return jsonResponse_(withLock_(function () { return handleCloseSession_(user, body); }));
       case 'openNewSession':
         return jsonResponse_(withLock_(function () { return handleOpenNewSession_(user); }));
+      case 'listUsers':
+        return jsonResponse_(handleListUsers_(user));
+      case 'createUser':
+        return jsonResponse_(withLock_(function () { return handleCreateUser_(user, body); }));
+      case 'toggleUserActive':
+        return jsonResponse_(withLock_(function () { return handleToggleUserActive_(user, body); }));
+      case 'resetUserPin':
+        return jsonResponse_(withLock_(function () { return handleResetUserPin_(user, body); }));
       case 'storageStatus':
         return jsonResponse_(handleStorageStatus_(user));
       default:
@@ -932,6 +940,131 @@ function handleStorageStatus_(user) {
     percentUsed: percentUsed,
     warning80: percentUsed >= 80,
   };
+}
+
+function handleListUsers_(user) {
+  if (user.role !== 'admin') {
+    return { ok: false, error: 'Hanya Admin yang dapat melihat daftar pengguna.' };
+  }
+  var ss = SpreadsheetApp.getActiveSpreadsheet();
+  var rows = ss.getSheetByName(TABS.PENGGUNA).getDataRange().getValues();
+  var users = [];
+  for (var i = 1; i < rows.length; i++) {
+    var r = rows[i];
+    if (!r[0]) continue;
+    users.push({
+      id: String(r[0]),
+      username: String(r[1]),
+      name: String(r[2]),
+      pin: '',
+      role: String(r[4]),
+      active: Boolean(r[5]),
+      failedAttempts: Number(r[6] || 0),
+    });
+  }
+  return { ok: true, users: users };
+}
+
+function handleCreateUser_(user, body) {
+  if (user.role !== 'admin') {
+    return { ok: false, error: 'Hanya Admin yang dapat menambah pengguna.' };
+  }
+  var username = String(body.username || '').trim().toLowerCase();
+  var name = String(body.name || '').trim();
+  var pin = String(body.pin || '').trim();
+  var role = String(body.role || '').trim();
+
+  if (!username || !name) {
+    return { ok: false, error: 'Username dan nama tampilan wajib diisi.' };
+  }
+  if (!/^\d{6}$/.test(pin)) {
+    return { ok: false, error: 'PIN harus tepat 6 digit angka.' };
+  }
+  if (['penginput', 'admin', 'atasan'].indexOf(role) === -1) {
+    return { ok: false, error: 'Role tidak valid.' };
+  }
+
+  var ss = SpreadsheetApp.getActiveSpreadsheet();
+  var sheet = ss.getSheetByName(TABS.PENGGUNA);
+  var rows = sheet.getDataRange().getValues();
+  for (var i = 1; i < rows.length; i++) {
+    if (String(rows[i][1]).trim().toLowerCase() === username) {
+      return { ok: false, error: 'Username "' + username + '" sudah terdaftar.' };
+    }
+  }
+
+  var newId = 'usr-' + Utilities.getUuid().slice(0, 8);
+  sheet.appendRow([newId, username, name, hashPin_(pin), role, true, 0]);
+  appendHistory_(ss, user.name, newId, 'Tambah pengguna ' + username, '', role);
+
+  return {
+    ok: true,
+    user: {
+      id: newId,
+      username: username,
+      name: name,
+      pin: '',
+      role: role,
+      active: true,
+      failedAttempts: 0,
+    },
+  };
+}
+
+function handleToggleUserActive_(user, body) {
+  if (user.role !== 'admin') {
+    return { ok: false, error: 'Hanya Admin yang dapat mengubah status pengguna.' };
+  }
+  var targetId = String(body.id || '');
+  if (targetId === user.id) {
+    return { ok: false, error: 'Tidak bisa menonaktifkan akun Anda sendiri.' };
+  }
+  var active = Boolean(body.active);
+  var ss = SpreadsheetApp.getActiveSpreadsheet();
+  var sheet = ss.getSheetByName(TABS.PENGGUNA);
+  var rows = sheet.getDataRange().getValues();
+  for (var i = 1; i < rows.length; i++) {
+    if (String(rows[i][0]) === targetId) {
+      var prev = Boolean(rows[i][5]);
+      sheet.getRange(i + 1, 6).setValue(active);
+      if (active) {
+        sheet.getRange(i + 1, 7).setValue(0);
+      }
+      appendHistory_(
+        ss,
+        user.name,
+        targetId,
+        'Ubah status pengguna ' + String(rows[i][1]),
+        prev ? 'Aktif' : 'Nonaktif',
+        active ? 'Aktif' : 'Nonaktif'
+      );
+      return { ok: true };
+    }
+  }
+  return { ok: false, error: 'Pengguna tidak ditemukan.' };
+}
+
+function handleResetUserPin_(user, body) {
+  if (user.role !== 'admin') {
+    return { ok: false, error: 'Hanya Admin yang dapat mereset PIN.' };
+  }
+  var targetId = String(body.id || '');
+  var newPin = String(body.newPin || '').trim();
+  if (!/^\d{6}$/.test(newPin)) {
+    return { ok: false, error: 'PIN baru harus tepat 6 digit angka.' };
+  }
+  var ss = SpreadsheetApp.getActiveSpreadsheet();
+  var sheet = ss.getSheetByName(TABS.PENGGUNA);
+  var rows = sheet.getDataRange().getValues();
+  for (var i = 1; i < rows.length; i++) {
+    if (String(rows[i][0]) === targetId) {
+      sheet.getRange(i + 1, 4).setValue(hashPin_(newPin));
+      sheet.getRange(i + 1, 7).setValue(0);
+      appendHistory_(ss, user.name, targetId, 'Reset PIN pengguna ' + String(rows[i][1]), '', 'PIN diperbarui');
+      return { ok: true };
+    }
+  }
+  return { ok: false, error: 'Pengguna tidak ditemukan.' };
 }
 
 // ============================================================================
