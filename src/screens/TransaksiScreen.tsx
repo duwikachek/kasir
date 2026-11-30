@@ -1,4 +1,5 @@
 import React, { useMemo, useState } from 'react';
+import { AppImage } from '../components/AppImage';
 import { Badge } from '../components/Badge';
 import { useAppStore } from '../context/AppStore';
 import { ImageAttachment, Transaction } from '../types/sales';
@@ -201,7 +202,7 @@ export const TransaksiScreen: React.FC = () => {
                 className="flex flex-col gap-gutter-md p-gutter-lg rounded-md bg-surface-container-low border border-neutral-20"
               >
                 <header className="flex items-start gap-gutter-md">
-                  <img
+                  <AppImage
                     src={thumb}
                     alt={`Foto sepatu ${t.buyerName}`}
                     className={`w-14 h-14 object-cover rounded-DEFAULT shrink-0 bg-surface-container ${
@@ -349,7 +350,7 @@ export const TransaksiScreen: React.FC = () => {
             <div className="grid grid-cols-2 gap-gutter-sm">
               <div className="flex flex-col gap-gutter-xs">
                 <span className="font-label text-label-sm text-neutral-70">Bukti Pembayaran</span>
-                <img
+                <AppImage
                   src={detailTrx.paymentProof.dataUrl}
                   alt="Bukti pembayaran"
                   className="w-full h-44 object-contain rounded-DEFAULT bg-surface-container-lowest border border-neutral-20"
@@ -359,7 +360,7 @@ export const TransaksiScreen: React.FC = () => {
                 <span className="font-label text-label-sm text-neutral-70">
                   Foto Sepatu ({detailTrx.shoePhotos.length})
                 </span>
-                <img
+                <AppImage
                   src={detailTrx.shoePhotos[0]?.dataUrl}
                   alt="Foto sepatu"
                   className="w-full h-44 object-cover rounded-DEFAULT bg-surface-container-lowest border border-neutral-20"
@@ -372,7 +373,7 @@ export const TransaksiScreen: React.FC = () => {
                 <span className="font-label text-label-sm text-neutral-70">
                   Bukti Ongkir Terpisah ({formatRupiah(detailTrx.shippingSeparateAmount)})
                 </span>
-                <img
+                <AppImage
                   src={detailTrx.shippingProof.dataUrl}
                   alt="Bukti ongkir"
                   className="w-full h-36 object-contain rounded-DEFAULT bg-surface-container-lowest border border-neutral-20"

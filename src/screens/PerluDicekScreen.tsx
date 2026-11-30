@@ -1,4 +1,5 @@
 import React, { useEffect, useState } from 'react';
+import { AppImage } from '../components/AppImage';
 import { Badge } from '../components/Badge';
 import { useAppStore } from '../context/AppStore';
 import { formatTimeWIB } from '../utils/format';
@@ -163,7 +164,7 @@ export const PerluDicekScreen: React.FC = () => {
           onClick={() => setZoomOpen(true)}
           className="relative rounded-DEFAULT overflow-hidden bg-surface-container-lowest border border-neutral-20 group"
         >
-          <img
+          <AppImage
             src={current.paymentProof.dataUrl}
             alt={`Foto bukti transfer ${current.buyerName}`}
             className="w-full h-56 object-contain"
@@ -331,7 +332,7 @@ export const PerluDicekScreen: React.FC = () => {
                 </span>
               </button>
             </div>
-            <img
+            <AppImage
               src={current.paymentProof.dataUrl}
               alt={`Bukti ${current.buyerName}`}
               className="w-full max-h-[75vh] object-contain rounded-md bg-surface-container-lowest border border-neutral-20"

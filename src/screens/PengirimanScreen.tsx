@@ -1,4 +1,5 @@
 import React, { useMemo, useState } from 'react';
+import { AppImage } from '../components/AppImage';
 import { Badge } from '../components/Badge';
 import { useAppStore } from '../context/AppStore';
 import { FulfillmentStage, Transaction } from '../types/sales';
@@ -172,7 +173,7 @@ export const PengirimanScreen: React.FC = () => {
                 className="flex flex-col gap-gutter-md p-gutter-lg rounded-md bg-surface-container-low border border-neutral-20"
               >
                 <header className="flex items-start gap-gutter-md">
-                  <img
+                  <AppImage
                     src={thumb}
                     alt={`Sepatu pesanan ${t.buyerName}`}
                     className="w-14 h-14 object-cover rounded-DEFAULT shrink-0 bg-surface-container"

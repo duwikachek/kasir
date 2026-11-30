@@ -1,4 +1,5 @@
 import React, { useMemo, useState } from 'react';
+import { AppImage } from '../components/AppImage';
 import { Badge } from '../components/Badge';
 import { useAppStore } from '../context/AppStore';
 import { Transaction } from '../types/sales';
@@ -299,7 +300,7 @@ export const LaporanScreen: React.FC = () => {
             </div>
             <div className="flex flex-col gap-gutter-sm">
               <span className="font-label text-label-sm text-neutral-70">Bukti pembayaran</span>
-              <img
+              <AppImage
                 src={previewTrx.paymentProof.dataUrl}
                 alt="Bukti pembayaran"
                 className="w-full h-56 object-contain rounded-DEFAULT bg-surface-container-lowest border border-neutral-20"
@@ -307,7 +308,7 @@ export const LaporanScreen: React.FC = () => {
               <span className="font-label text-label-sm text-neutral-70">Foto sepatu</span>
               <div className="grid grid-cols-2 gap-gutter-sm">
                 {previewTrx.shoePhotos.map((p) => (
-                  <img
+                  <AppImage
                     key={p.id}
                     src={p.dataUrl}
                     alt="Foto sepatu"
