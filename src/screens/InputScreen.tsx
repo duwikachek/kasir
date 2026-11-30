@@ -5,10 +5,16 @@ import { ImageAttachment, ShippingType } from '../types/sales';
 import { computeFileFingerprint } from '../utils/calculations';
 import { compressImageForUpload } from '../utils/imageCompress';
 
-async function fileToAttachment(file: File): Promise<ImageAttachment> {
+async function fileToAttachment(
+  file: File,
+  preset: 'receipt' | 'shoe' = 'receipt'
+): Promise<ImageAttachment> {
   // PRD: sidik file dibuat sebelum kompresi dan tetap disimpan untuk cek ganda
   const fingerprint = await computeFileFingerprint(file);
-  const dataUrl = await compressImageForUpload(file);
+  const dataUrl =
+    preset === 'shoe'
+      ? await compressImageForUpload(file, 800, 0.68)
+      : await compressImageForUpload(file, 1100, 0.75);
   return {
     id: `file-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
     name: file.name,
@@ -92,7 +98,7 @@ export const InputScreen: React.FC = () => {
   const handleShoeFiles = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const files = Array.from(e.target.files ?? []);
     if (files.length === 0) return;
-    const attachments = await Promise.all(files.map(fileToAttachment));
+    const attachments = await Promise.all(files.map((f) => fileToAttachment(f, 'shoe')));
     setShoePhotos((prev) => [...prev, ...attachments]);
     setFormError(null);
     e.target.value = '';

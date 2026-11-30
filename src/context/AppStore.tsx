@@ -162,7 +162,9 @@ export const AppStoreProvider: React.FC<{ children: React.ReactNode }> = ({ chil
   const [transactions, setTransactions] = useState<Transaction[]>(initial.transactions);
   const [route, setRoute] = useState<AppRoute>('input');
   const [toasts, setToasts] = useState<ToastMessage[]>([]);
-  const [isSyncing, setIsSyncing] = useState(false);
+  const [isSyncingState, setIsSyncing] = useState(false);
+  const [uploadCount, setUploadCount] = useState(0);
+  const isSyncing = isSyncingState || uploadCount > 0;
 
   const [accounts, setAccounts] = useState<UserAccount[]>(SEED_ACCOUNTS);
   const [adminUsers, setAdminUsers] = useState<UserAccount[]>(SEED_ACCOUNTS);
@@ -402,46 +404,12 @@ export const AppStoreProvider: React.FC<{ children: React.ReactNode }> = ({ chil
       const user = currentUser ?? accounts[0];
       const nowIso = new Date().toISOString();
       const seq = transactions.length + 123;
-      let trxId = `TRX-20261129-${seq}`;
+      const localId = isLiveBackend
+        ? `TMP-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`
+        : `TRX-20261129-${seq}`;
 
-      if (isLiveBackend) {
-        if (!authToken) {
-          return { ok: false, error: 'Sesi login habis. Silakan masuk ulang.' };
-        }
-        try {
-          setIsSyncing(true);
-          const res = await callGasApi<{ ok: boolean; id?: string; error?: string }>(gasUrl, {
-            action: 'createTransaction',
-            token: authToken,
-            sessionId: session.id,
-            clientRequestId: input.clientRequestId,
-            buyerName: input.buyerName.trim(),
-            pairCount: input.pairCount,
-            shippingType: input.shippingType,
-            shippingIncludedAmount:
-              input.shippingType === 'termasuk' ? input.shippingIncludedAmount : 0,
-            shippingSeparateAmount:
-              input.shippingType === 'terpisah' ? input.shippingSeparateAmount : 0,
-            discountAmount: input.discountAmount,
-            paymentProof: input.paymentProof,
-            shoePhotos: input.shoePhotos,
-            shippingProof: input.shippingProof,
-          });
-          setIsSyncing(false);
-          if (!res.ok || !res.id) {
-            return { ok: false, error: res.error ?? 'Gagal menyimpan ke Google Drive & Sheets.' };
-          }
-          trxId = res.id;
-        } catch (err) {
-          setIsSyncing(false);
-          return {
-            ok: false,
-            error:
-              err instanceof Error
-                ? `${err.message} Isian tetap aman, silakan coba kirim ulang.`
-                : 'Koneksi terputus. Silakan coba lagi.',
-          };
-        }
+      if (isLiveBackend && !authToken) {
+        return { ok: false, error: 'Sesi login habis. Silakan masuk ulang.' };
       }
 
       const hasShippingProof = input.shippingType === 'terpisah' && Boolean(input.shippingProof);
@@ -455,7 +423,7 @@ export const AppStoreProvider: React.FC<{ children: React.ReactNode }> = ({ chil
           : 'Tidak ada';
 
       const newTrx: Transaction = {
-        id: trxId,
+        id: localId,
         sessionId: session.id,
         createdAt: nowIso,
         updatedAt: nowIso,
@@ -500,14 +468,140 @@ export const AppStoreProvider: React.FC<{ children: React.ReactNode }> = ({ chil
       };
 
       setTransactions((prev) => [newTrx, ...prev]);
-      pushToast('success', `${newTrx.buyerName} tersimpan. OCR membaca di latar belakang.`);
 
-      void processOcrInBackground(
-        newTrx.id,
-        newTrx.paymentProof.name,
-        newTrx.buyerName,
-        newTrx.paymentProof.dataUrl
-      );
+      if (!isLiveBackend || !authToken) {
+        pushToast('success', `${newTrx.buyerName} tersimpan. OCR membaca di latar belakang.`);
+        void processOcrInBackground(
+          newTrx.id,
+          newTrx.paymentProof.name,
+          newTrx.buyerName,
+          newTrx.paymentProof.dataUrl
+        );
+        return { ok: true, transaction: newTrx };
+      }
+
+      // Live mode: jalankan upload Drive & OCR secara paralel di latar belakang agar form langsung siap
+      pushToast('success', `${newTrx.buyerName} masuk antrean. Mengunggah & membaca OCR…`);
+      setUploadCount((c) => c + 1);
+
+      void (async () => {
+        try {
+          const [uploadRes, ocrResult] = await Promise.all([
+            callGasApi<{ ok: boolean; id?: string; error?: string }>(gasUrl, {
+              action: 'createTransaction',
+              token: authToken,
+              sessionId: session.id,
+              clientRequestId: input.clientRequestId,
+              buyerName: input.buyerName.trim(),
+              pairCount: input.pairCount,
+              shippingType: input.shippingType,
+              shippingIncludedAmount:
+                input.shippingType === 'termasuk' ? input.shippingIncludedAmount : 0,
+              shippingSeparateAmount:
+                input.shippingType === 'terpisah' ? input.shippingSeparateAmount : 0,
+              discountAmount: input.discountAmount,
+              paymentProof: input.paymentProof,
+              shoePhotos: input.shoePhotos,
+              shippingProof: input.shippingProof,
+            }),
+            runBrowserOcr(
+              newTrx.paymentProof.name,
+              newTrx.buyerName,
+              newTrx.paymentProof.dataUrl
+            ),
+          ]);
+
+          if (!uploadRes.ok || !uploadRes.id) {
+            const errMsg = uploadRes.error ?? 'Gagal menyimpan ke Google Drive & Sheets.';
+            setTransactions((prev) =>
+              prev.map((t) =>
+                t.id === localId
+                  ? { ...t, dataStatus: 'Perlu dicek', flagReason: `Gagal upload: ${errMsg}` }
+                  : t
+              )
+            );
+            pushToast('error', `Upload ${newTrx.buyerName} gagal: ${errMsg}`);
+            return;
+          }
+
+          const realId = uploadRes.id;
+          const doneIso = new Date().toISOString();
+          let computedStatus: Transaction['dataStatus'] = 'Perlu dicek';
+          let computedFlag: string | undefined;
+
+          setTransactions((prev) => {
+            const target = prev.find((t) => t.id === localId);
+            if (!target || target.dataStatus === 'Dibatalkan') return prev;
+
+            const flagReason = evaluateTransactionRules(
+              {
+                id: realId,
+                paymentFingerprint: target.paymentProof.fingerprint,
+                referenceNumber: ocrResult.referenceNumber,
+                nominal: ocrResult.nominal,
+                transferDateTime: ocrResult.transferDateTime,
+                recipientName: ocrResult.recipientName,
+                transferStatusText: ocrResult.transferStatusText,
+                shippingType: target.shippingType,
+                shippingIncludedAmount: target.shippingIncludedAmount,
+              },
+              prev.filter((x) => x.id !== localId)
+            );
+
+            computedFlag = flagReason ?? undefined;
+            computedStatus = flagReason ? 'Perlu dicek' : 'Siap';
+
+            return prev.map((t) =>
+              t.id === localId
+                ? {
+                    ...t,
+                    id: realId,
+                    updatedAt: doneIso,
+                    version: t.version + 1,
+                    ocr: ocrResult,
+                    dataStatus: computedStatus,
+                    flagReason: computedFlag,
+                    fulfillmentStage: computedStatus === 'Siap' ? 'Kemas' : 'Hold',
+                    history: [
+                      ...t.history,
+                      {
+                        id: `hist-${Date.now()}`,
+                        timestamp: doneIso,
+                        userName: 'Sistem OCR',
+                        action: computedFlag
+                          ? `OCR selesai → Perlu dicek (${computedFlag})`
+                          : 'OCR selesai → Lolos cek (Siap)',
+                        oldValue: 'Diproses',
+                        newValue: computedStatus,
+                      },
+                    ],
+                  }
+                : t
+            );
+          });
+
+          await callGasApi(gasUrl, {
+            action: 'updateOcrAndStatus',
+            token: authToken,
+            id: realId,
+            ocr: ocrResult,
+            dataStatus: computedStatus,
+            flagReason: computedFlag ?? '',
+          });
+        } catch (err) {
+          const errMsg = err instanceof Error ? err.message : 'Koneksi terputus.';
+          setTransactions((prev) =>
+            prev.map((t) =>
+              t.id === localId
+                ? { ...t, dataStatus: 'Perlu dicek', flagReason: `Gagal upload: ${errMsg}` }
+                : t
+            )
+          );
+          pushToast('error', `Upload ${newTrx.buyerName} gagal: ${errMsg}`);
+        } finally {
+          setUploadCount((c) => Math.max(0, c - 1));
+        }
+      })();
 
       return { ok: true, transaction: newTrx };
     },

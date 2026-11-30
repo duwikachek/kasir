@@ -182,12 +182,16 @@ var DRIVE_SUBFOLDER_MAP = {
   'bukti ongkir': 'Bukti Ongkir',
 };
 
-function getOrCreateSubfolder_(parentFolder, name) {
-  var folders = parentFolder.getFoldersByName(name);
-  if (folders.hasNext()) {
-    return folders.next();
+function getOrCreateSubfolder_(parentFolder, name, cache) {
+  if (cache && cache[name]) {
+    return cache[name];
   }
-  return parentFolder.createFolder(name);
+  var folders = parentFolder.getFoldersByName(name);
+  var sub = folders.hasNext() ? folders.next() : parentFolder.createFolder(name);
+  if (cache) {
+    cache[name] = sub;
+  }
+  return sub;
 }
 
 /**
@@ -580,14 +584,21 @@ function handleCreateTransaction_(user, body) {
   var trxId = 'TRX-' + Utilities.formatDate(new Date(), 'Asia/Jakarta', 'yyyyMMdd') + '-' + seq;
   var folder = getOrCreateDriveFolder_();
 
-  // Simpan gambar ke Drive privat
-  var paymentFile = saveImageToDrive_(folder, ss, trxId, 'bukti pembayaran', body.paymentProof);
+  // Simpan gambar ke Drive privat (cache subfolder & batch tulis tab File)
+  var subfolderCache = {};
+  var pendingFileRows = [];
+  var paymentFile = saveImageToDrive_(folder, ss, trxId, 'bukti pembayaran', body.paymentProof, subfolderCache, pendingFileRows);
   var shoeFiles = (body.shoePhotos || []).map(function (p) {
-    return saveImageToDrive_(folder, ss, trxId, 'foto sepatu', p);
+    return saveImageToDrive_(folder, ss, trxId, 'foto sepatu', p, subfolderCache, pendingFileRows);
   });
   var shippingFile = body.shippingProof
-    ? saveImageToDrive_(folder, ss, trxId, 'bukti ongkir', body.shippingProof)
+    ? saveImageToDrive_(folder, ss, trxId, 'bukti ongkir', body.shippingProof, subfolderCache, pendingFileRows)
     : null;
+
+  if (pendingFileRows.length > 0) {
+    var fileSheet = ss.getSheetByName(TABS.FILE);
+    fileSheet.getRange(fileSheet.getLastRow() + 1, 1, pendingFileRows.length, 9).setValues(pendingFileRows);
+  }
 
   var shippingStatus =
     body.shippingType === 'terpisah'
@@ -643,7 +654,7 @@ function handleCreateTransaction_(user, body) {
   };
 }
 
-function saveImageToDrive_(folder, ss, trxId, jenis, fileObj) {
+function saveImageToDrive_(folder, ss, trxId, jenis, fileObj, subfolderCache, pendingFileRows) {
   var dataUrl = String(fileObj.dataUrl || '');
   var parts = dataUrl.split(',');
   var mime = 'image/jpeg';
@@ -654,14 +665,13 @@ function saveImageToDrive_(folder, ss, trxId, jenis, fileObj) {
   }
 
   var blob = Utilities.newBlob(Utilities.base64Decode(base64), mime, fileObj.name || trxId + '.jpg');
-  var driveFile = folder.createFile(blob);
   var subName = DRIVE_SUBFOLDER_MAP[jenis];
-  var targetFolder = subName ? getOrCreateSubfolder_(folder, subName) : folder;
+  var targetFolder = subName ? getOrCreateSubfolder_(folder, subName, subfolderCache) : folder;
   var driveFile = targetFolder.createFile(blob);
   var fileRowId = 'file-' + Utilities.getUuid().slice(0, 8);
   var nowIso = nowWibIso_();
 
-  ss.getSheetByName(TABS.FILE).appendRow([
+  var row = [
     fileRowId,
     trxId,
     jenis,
@@ -671,7 +681,13 @@ function saveImageToDrive_(folder, ss, trxId, jenis, fileObj) {
     driveFile.getId(),
     String(fileObj.fingerprint || ''),
     nowIso,
-  ]);
+  ];
+
+  if (pendingFileRows) {
+    pendingFileRows.push(row);
+  } else {
+    ss.getSheetByName(TABS.FILE).appendRow(row);
+  }
 
   return {
     id: fileRowId,
@@ -1342,10 +1358,13 @@ function setupDashboard() {
     .setFontWeight('bold');
   sheet.getRange('B14:D14').setHorizontalAlignment('right');
 
-  sheet.getRange('A15')
-    .setFormula('=IFERROR(QUERY(Transaksi!A2:AA' + sep + ' "SELECT G, COUNT(A), SUM(I), SUM(P) WHERE B = \'" & B3 & "\' AND X = \'Siap\' GROUP BY G LABEL G \'\', COUNT(A) \'\', SUM(I) \'\', SUM(P) \'\'"' + sep + ' 0)' + sep + ' "Belum ada transaksi Siap")');
-  sheet.getRange('B15:C30').setNumberFormat('#,##0').setHorizontalAlignment('right');
-  sheet.getRange('D15:D30').setNumberFormat('"Rp"#,##0').setHorizontalAlignment('right');
+  var ampersand = String.fromCharCode(38);
+  var qFormula = '=IFERROR(QUERY(Transaksi!A2:AA' + sep + ' "SELECT G, COUNT(A), SUM(I), SUM(P) WHERE B = \'"' + ampersand + 'B3' + ampersand + '"\' AND X = \'Siap\' GROUP BY G LABEL G \'\', COUNT(A) \'\', SUM(I) \'\', SUM(P) \'\'"' + sep + ' 0)' + sep + ' "Belum ada transaksi Siap")';
+  sheet.getRange('A15').setFormula(qFormula);
+  sheet.getRange('B15:C30').setNumberFormat('#,##0');
+  sheet.getRange('B15:C30').setHorizontalAlignment('right');
+  sheet.getRange('D15:D30').setNumberFormat('"Rp"#,##0');
+  sheet.getRange('D15:D30').setHorizontalAlignment('right');
 
   Logger.log('✅ Tab Dashboard siap (locale: ' + locale + ', separator: "' + sep + '").');
 }

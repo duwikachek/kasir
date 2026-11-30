@@ -15,8 +15,8 @@ export async function compressImageForUpload(
     reader.readAsDataURL(file);
   });
 
-  // Skip canvas compression for non-raster or tiny files (< 120KB)
-  if (file.type === 'image/svg+xml' || file.size < 120 * 1024) {
+  // Skip canvas compression for non-raster or tiny files (< 80KB)
+  if (file.type === 'image/svg+xml' || file.size < 80 * 1024) {
     return originalDataUrl;
   }
 
