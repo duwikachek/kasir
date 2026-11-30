@@ -1,4 +1,12 @@
-import React, { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react';
+import React, {
+  createContext,
+  useCallback,
+  useContext,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+} from 'react';
 import { SEED_ACCOUNTS, SEED_SESSION, SEED_TRANSACTIONS } from '../data/seed';
 import {
   bootstrapGasBackend,
@@ -23,8 +31,16 @@ import {
   UserRole,
 } from '../types/sales';
 import { calculateReportSummary, evaluateTransactionRules } from '../utils/calculations';
+import {
+  getAllOfflineQueue,
+  isLikelyNetworkError,
+  OfflineQueueItem,
+  putOfflineQueueItem,
+  removeOfflineQueueItem,
+} from '../utils/offlineQueue';
 
 const STORAGE_KEY = 'juara_jualan_state_v1';
+const LIVE_CACHE_KEY = 'juara_jualan_live_cache_v1';
 
 export interface ToastMessage {
   id: string;
@@ -67,6 +83,9 @@ interface AppStoreValue {
   gasUrl: string;
   isLiveBackend: boolean;
   isSyncing: boolean;
+  isOnline: boolean;
+  offlineQueueCount: number;
+  syncOfflineQueue: () => Promise<void>;
   updateGasUrl: (url: string) => void;
   refreshFromBackend: () => Promise<void>;
   login: (username: string, pin: string) => Promise<{ ok: boolean; error?: string }>;
@@ -149,21 +168,62 @@ function loadInitialState(): PersistedState {
   };
 }
 
+interface LiveCache {
+  user: UserAccount;
+  session: SalesSession;
+}
+
+function loadLiveCache(): LiveCache | null {
+  try {
+    const raw = localStorage.getItem(LIVE_CACHE_KEY);
+    if (!raw) return null;
+    const parsed = JSON.parse(raw) as LiveCache;
+    if (parsed?.user && parsed?.session) return parsed;
+  } catch {
+    // ignore corrupted cache
+  }
+  return null;
+}
+
+function saveLiveCache(cache: LiveCache | null): void {
+  try {
+    if (cache) {
+      localStorage.setItem(LIVE_CACHE_KEY, JSON.stringify(cache));
+    } else {
+      localStorage.removeItem(LIVE_CACHE_KEY);
+    }
+  } catch {
+    // ignore quota exceeded
+  }
+}
+
 export const AppStoreProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
   const [initial] = useState<PersistedState>(() => loadInitialState());
+  const [initialLiveCache] = useState<LiveCache | null>(() => loadLiveCache());
   const [gasUrl, setGasUrlState] = useState<string>(() => getSavedGasUrl());
   const [authToken, setAuthToken] = useState<string | null>(() => getSavedAuthToken());
-  const [liveUser, setLiveUser] = useState<UserAccount | null>(null);
+  const [liveUser, setLiveUser] = useState<UserAccount | null>(() =>
+    getSavedGasUrl() && getSavedAuthToken() ? initialLiveCache?.user ?? null : null
+  );
   const [currentUserId, setCurrentUserId] = useState<string | null>(initial.currentUserId);
   const [failedAttempts, setFailedAttempts] = useState<Record<string, number>>(
     initial.failedAttempts
   );
-  const [session, setSession] = useState<SalesSession>(initial.session);
+  const [session, setSession] = useState<SalesSession>(() =>
+    getSavedGasUrl() && getSavedAuthToken() && initialLiveCache?.session
+      ? initialLiveCache.session
+      : initial.session
+  );
   const [transactions, setTransactions] = useState<Transaction[]>(initial.transactions);
   const [route, setRoute] = useState<AppRoute>('input');
   const [toasts, setToasts] = useState<ToastMessage[]>([]);
   const [isSyncingState, setIsSyncing] = useState(false);
   const [uploadCount, setUploadCount] = useState(0);
+  const [isOnline, setIsOnline] = useState<boolean>(() =>
+    typeof navigator !== 'undefined' ? navigator.onLine : true
+  );
+  const [offlineQueueCount, setOfflineQueueCount] = useState(0);
+  const isFlushingQueueRef = useRef(false);
   const isSyncing = isSyncingState || uploadCount > 0;
 
   const [accounts, setAccounts] = useState<UserAccount[]>(SEED_ACCOUNTS);
@@ -196,6 +256,11 @@ export const AppStoreProvider: React.FC<{ children: React.ReactNode }> = ({ chil
     }
   }, [currentUserId, failedAttempts, isLiveBackend, session, transactions]);
 
+  useEffect(() => {
+    if (!isLiveBackend || !liveUser) return;
+    saveLiveCache({ user: liveUser, session });
+  }, [isLiveBackend, liveUser, session]);
+
   const dismissToast = useCallback((id: string) => {
     setToasts((prev) => prev.filter((t) => t.id !== id));
   }, []);
@@ -217,6 +282,7 @@ export const AppStoreProvider: React.FC<{ children: React.ReactNode }> = ({ chil
       setAuthToken(null);
       setLiveUser(null);
       setCurrentUserId(null);
+      saveLiveCache(null);
       if (!clean) {
         setSession(SEED_SESSION);
         setTransactions(SEED_TRANSACTIONS);
@@ -230,29 +296,62 @@ export const AppStoreProvider: React.FC<{ children: React.ReactNode }> = ({ chil
 
   const refreshFromBackend = useCallback(async () => {
     if (!gasUrl || !authToken) return;
-    setIsSyncing(true);
-    const res = await bootstrapGasBackend(gasUrl, authToken);
-    setIsSyncing(false);
-    if (!res.ok) {
-      if (res.code === 'UNAUTHORIZED') {
-        setSavedAuthToken(null);
-        setAuthToken(null);
-        setLiveUser(null);
-      }
-      pushToast('error', res.error ?? 'Gagal menyinkronkan data.');
+    if (typeof navigator !== 'undefined' && !navigator.onLine) {
       return;
     }
-    if (res.user) setLiveUser(res.user);
-    if (res.session) setSession(res.session);
-    if (res.transactions) setTransactions(res.transactions);
+    setIsSyncing(true);
+    try {
+      const res = await bootstrapGasBackend(gasUrl, authToken);
+      setIsSyncing(false);
+      if (!res.ok) {
+        if (res.code === 'UNAUTHORIZED') {
+          setSavedAuthToken(null);
+          setAuthToken(null);
+          setLiveUser(null);
+          saveLiveCache(null);
+        }
+        pushToast('error', res.error ?? 'Gagal menyinkronkan data.');
+        return;
+      }
+      if (res.user) setLiveUser(res.user);
+      if (res.session) setSession(res.session);
+      if (res.transactions) {
+        const queued = await getAllOfflineQueue();
+        const queuedTrx = queued.map((q) => q.localTransaction);
+        const serverClientIds = new Set(res.transactions.map((t) => t.id));
+        const pendingOnly = queuedTrx.filter((q) => !serverClientIds.has(q.id));
+        setTransactions([...pendingOnly, ...res.transactions]);
+        setOfflineQueueCount(queued.length);
+      }
+    } catch {
+      setIsSyncing(false);
+    }
   }, [authToken, gasUrl, pushToast]);
 
   // Auto-bootstrap on reload if token exists in live mode
   useEffect(() => {
-    if (isLiveBackend && authToken && !liveUser) {
+    if (isLiveBackend && authToken) {
       void refreshFromBackend();
     }
-  }, [authToken, isLiveBackend, liveUser, refreshFromBackend]);
+  }, [authToken, isLiveBackend, refreshFromBackend]);
+
+  // Load pending offline queue from IndexedDB on startup
+  useEffect(() => {
+    if (!isLiveBackend) return;
+    void (async () => {
+      const queued = await getAllOfflineQueue();
+      setOfflineQueueCount(queued.length);
+      if (queued.length > 0) {
+        setTransactions((prev) => {
+          const existingIds = new Set(prev.map((t) => t.id));
+          const toPrepend = queued
+            .map((q) => q.localTransaction)
+            .filter((t) => !existingIds.has(t.id));
+          return toPrepend.length > 0 ? [...toPrepend, ...prev] : prev;
+        });
+      }
+    })();
+  }, [isLiveBackend]);
 
   const login = useCallback(
     async (username: string, pin: string): Promise<{ ok: boolean; error?: string }> => {
@@ -318,6 +417,7 @@ export const AppStoreProvider: React.FC<{ children: React.ReactNode }> = ({ chil
     setAuthToken(null);
     setLiveUser(null);
     setCurrentUserId(null);
+    saveLiveCache(null);
     setRoute('input');
   }, []);
 
@@ -395,6 +495,82 @@ export const AppStoreProvider: React.FC<{ children: React.ReactNode }> = ({ chil
       }
     },
     [authToken, gasUrl, isLiveBackend]
+  );
+
+  const finalizeUploadedTransaction = useCallback(
+    async (
+      targetLocalId: string,
+      realId: string,
+      ocrResult: ReceiptOcrData,
+      activeGasUrl: string,
+      activeToken: string
+    ) => {
+      const doneIso = new Date().toISOString();
+      let computedStatus: Transaction['dataStatus'] = 'Perlu dicek';
+      let computedFlag: string | undefined;
+
+      setTransactions((prev) => {
+        const target = prev.find((t) => t.id === targetLocalId);
+        if (!target || target.dataStatus === 'Dibatalkan') return prev;
+
+        const flagReason = evaluateTransactionRules(
+          {
+            id: realId,
+            paymentFingerprint: target.paymentProof.fingerprint,
+            referenceNumber: ocrResult.referenceNumber,
+            nominal: ocrResult.nominal,
+            transferDateTime: ocrResult.transferDateTime,
+            recipientName: ocrResult.recipientName,
+            transferStatusText: ocrResult.transferStatusText,
+            shippingType: target.shippingType,
+            shippingIncludedAmount: target.shippingIncludedAmount,
+          },
+          prev.filter((x) => x.id !== targetLocalId)
+        );
+
+        computedFlag = flagReason ?? undefined;
+        computedStatus = flagReason ? 'Perlu dicek' : 'Siap';
+
+        return prev.map((t) =>
+          t.id === targetLocalId
+            ? {
+                ...t,
+                id: realId,
+                updatedAt: doneIso,
+                version: t.version + 1,
+                pendingOfflineSync: false,
+                ocr: ocrResult,
+                dataStatus: computedStatus,
+                flagReason: computedFlag,
+                fulfillmentStage: computedStatus === 'Siap' ? 'Kemas' : 'Hold',
+                history: [
+                  ...t.history,
+                  {
+                    id: `hist-${Date.now()}`,
+                    timestamp: doneIso,
+                    userName: 'Sistem OCR',
+                    action: computedFlag
+                      ? `OCR selesai → Perlu dicek (${computedFlag})`
+                      : 'OCR selesai → Lolos cek (Siap)',
+                    oldValue: 'Diproses',
+                    newValue: computedStatus,
+                  },
+                ],
+              }
+            : t
+        );
+      });
+
+      await callGasApi(activeGasUrl, {
+        action: 'updateOcrAndStatus',
+        token: activeToken,
+        id: realId,
+        ocr: ocrResult,
+        dataStatus: computedStatus,
+        flagReason: computedFlag ?? '',
+      });
+    },
+    []
   );
 
   const createTransaction = useCallback(
@@ -480,14 +656,51 @@ export const AppStoreProvider: React.FC<{ children: React.ReactNode }> = ({ chil
         return { ok: true, transaction: newTrx };
       }
 
-      // Live mode: jalankan upload Drive & OCR secara paralel di latar belakang agar form langsung siap
+      const enqueueOffline = async (
+        localTrx: Transaction,
+        ocrResult?: ReceiptOcrData
+      ) => {
+        const queuedTrx: Transaction = {
+          ...localTrx,
+          pendingOfflineSync: true,
+          ...(ocrResult ? { ocr: ocrResult } : {}),
+        };
+        setTransactions((prev) =>
+          prev.map((t) => (t.id === localTrx.id ? queuedTrx : t))
+        );
+        const item: OfflineQueueItem = {
+          localId: localTrx.id,
+          sessionId: localTrx.sessionId,
+          createdAt: localTrx.createdAt,
+          input,
+          localTransaction: queuedTrx,
+          ocrResult,
+          retryCount: 0,
+        };
+        await putOfflineQueueItem(item);
+        const all = await getAllOfflineQueue();
+        setOfflineQueueCount(all.length);
+      };
+
+      // Live mode: jika sedang offline, langsung simpan ke antrean IndexedDB
+      if (typeof navigator !== 'undefined' && !navigator.onLine) {
+        await enqueueOffline(newTrx);
+        pushToast(
+          'warning',
+          `${newTrx.buyerName} disimpan offline. Akan terkirim otomatis saat sinyal kembali.`
+        );
+        return { ok: true, transaction: { ...newTrx, pendingOfflineSync: true } };
+      }
+
+      // Live mode online: jalankan upload Drive & OCR secara paralel di latar belakang agar form langsung siap
       pushToast('success', `${newTrx.buyerName} masuk antrean. Mengunggah & membaca OCR…`);
       setUploadCount((c) => c + 1);
 
       void (async () => {
+        let cachedOcr: ReceiptOcrData | undefined;
         try {
           const [uploadRes, ocrResult] = await Promise.all([
-            callGasApi<{ ok: boolean; id?: string; error?: string }>(gasUrl, {
+            callGasApi<{ ok: boolean; id?: string; error?: string; code?: string }>(gasUrl, {
               action: 'createTransaction',
               token: authToken,
               sessionId: session.id,
@@ -508,7 +721,10 @@ export const AppStoreProvider: React.FC<{ children: React.ReactNode }> = ({ chil
               newTrx.paymentProof.name,
               newTrx.buyerName,
               newTrx.paymentProof.dataUrl
-            ),
+            ).then((r) => {
+              cachedOcr = r;
+              return r;
+            }),
           ]);
 
           if (!uploadRes.ok || !uploadRes.id) {
@@ -524,71 +740,16 @@ export const AppStoreProvider: React.FC<{ children: React.ReactNode }> = ({ chil
             return;
           }
 
-          const realId = uploadRes.id;
-          const doneIso = new Date().toISOString();
-          let computedStatus: Transaction['dataStatus'] = 'Perlu dicek';
-          let computedFlag: string | undefined;
-
-          setTransactions((prev) => {
-            const target = prev.find((t) => t.id === localId);
-            if (!target || target.dataStatus === 'Dibatalkan') return prev;
-
-            const flagReason = evaluateTransactionRules(
-              {
-                id: realId,
-                paymentFingerprint: target.paymentProof.fingerprint,
-                referenceNumber: ocrResult.referenceNumber,
-                nominal: ocrResult.nominal,
-                transferDateTime: ocrResult.transferDateTime,
-                recipientName: ocrResult.recipientName,
-                transferStatusText: ocrResult.transferStatusText,
-                shippingType: target.shippingType,
-                shippingIncludedAmount: target.shippingIncludedAmount,
-              },
-              prev.filter((x) => x.id !== localId)
-            );
-
-            computedFlag = flagReason ?? undefined;
-            computedStatus = flagReason ? 'Perlu dicek' : 'Siap';
-
-            return prev.map((t) =>
-              t.id === localId
-                ? {
-                    ...t,
-                    id: realId,
-                    updatedAt: doneIso,
-                    version: t.version + 1,
-                    ocr: ocrResult,
-                    dataStatus: computedStatus,
-                    flagReason: computedFlag,
-                    fulfillmentStage: computedStatus === 'Siap' ? 'Kemas' : 'Hold',
-                    history: [
-                      ...t.history,
-                      {
-                        id: `hist-${Date.now()}`,
-                        timestamp: doneIso,
-                        userName: 'Sistem OCR',
-                        action: computedFlag
-                          ? `OCR selesai → Perlu dicek (${computedFlag})`
-                          : 'OCR selesai → Lolos cek (Siap)',
-                        oldValue: 'Diproses',
-                        newValue: computedStatus,
-                      },
-                    ],
-                  }
-                : t
-            );
-          });
-
-          await callGasApi(gasUrl, {
-            action: 'updateOcrAndStatus',
-            token: authToken,
-            id: realId,
-            ocr: ocrResult,
-            dataStatus: computedStatus,
-            flagReason: computedFlag ?? '',
-          });
+          await finalizeUploadedTransaction(localId, uploadRes.id, ocrResult, gasUrl, authToken);
         } catch (err) {
+          if (isLikelyNetworkError(err)) {
+            await enqueueOffline(newTrx, cachedOcr);
+            pushToast(
+              'warning',
+              `Koneksi terputus. ${newTrx.buyerName} disimpan di antrean offline & akan dikirim otomatis saat sinyal kembali.`
+            );
+            return;
+          }
           const errMsg = err instanceof Error ? err.message : 'Koneksi terputus.';
           setTransactions((prev) =>
             prev.map((t) =>
@@ -609,6 +770,7 @@ export const AppStoreProvider: React.FC<{ children: React.ReactNode }> = ({ chil
       accounts,
       authToken,
       currentUser,
+      finalizeUploadedTransaction,
       gasUrl,
       isLiveBackend,
       processOcrInBackground,
@@ -1318,6 +1480,161 @@ export const AppStoreProvider: React.FC<{ children: React.ReactNode }> = ({ chil
     [accounts, authToken, currentUser?.role, gasUrl, isLiveBackend, pushToast]
   );
 
+  const syncOfflineQueue = useCallback(async () => {
+    if (isFlushingQueueRef.current || !isLiveBackend || !authToken || !gasUrl) return;
+    if (typeof navigator !== 'undefined' && !navigator.onLine) return;
+
+    const items = await getAllOfflineQueue();
+    setOfflineQueueCount(items.length);
+    if (items.length === 0) return;
+
+    isFlushingQueueRef.current = true;
+    setUploadCount((c) => c + 1);
+
+    try {
+      for (const item of items) {
+        if (typeof navigator !== 'undefined' && !navigator.onLine) break;
+        try {
+          const uploadRes = await callGasApi<{
+            ok: boolean;
+            id?: string;
+            error?: string;
+            code?: string;
+          }>(gasUrl, {
+            action: 'createTransaction',
+            token: authToken,
+            sessionId: item.sessionId,
+            clientRequestId: item.input.clientRequestId,
+            buyerName: item.input.buyerName.trim(),
+            pairCount: item.input.pairCount,
+            shippingType: item.input.shippingType,
+            shippingIncludedAmount:
+              item.input.shippingType === 'termasuk' ? item.input.shippingIncludedAmount : 0,
+            shippingSeparateAmount:
+              item.input.shippingType === 'terpisah' ? item.input.shippingSeparateAmount : 0,
+            discountAmount: item.input.discountAmount,
+            paymentProof: item.input.paymentProof,
+            shoePhotos: item.input.shoePhotos,
+            shippingProof: item.input.shippingProof,
+          });
+
+          if (!uploadRes.ok || !uploadRes.id) {
+            if (uploadRes.code === 'UNAUTHORIZED') {
+              pushToast(
+                'error',
+                'Sesi login habis. Silakan login ulang untuk mengirim antrean offline.'
+              );
+              break;
+            }
+            const nextRetry = item.retryCount + 1;
+            const errMsg = uploadRes.error ?? 'Gagal menyimpan ke Google Drive & Sheets.';
+            if (nextRetry >= 3) {
+              setTransactions((prev) =>
+                prev.map((t) =>
+                  t.id === item.localId
+                    ? {
+                        ...t,
+                        pendingOfflineSync: false,
+                        dataStatus: 'Perlu dicek',
+                        flagReason: `Gagal sinkron offline: ${errMsg}`,
+                      }
+                    : t
+                )
+              );
+              await removeOfflineQueueItem(item.localId);
+              pushToast('error', `Sinkron ${item.input.buyerName} gagal: ${errMsg}`);
+            } else {
+              await putOfflineQueueItem({
+                ...item,
+                retryCount: nextRetry,
+                lastError: errMsg,
+              });
+            }
+            continue;
+          }
+
+          let ocrResult = item.ocrResult;
+          if (!ocrResult) {
+            try {
+              ocrResult = await runBrowserOcr(
+                item.localTransaction.paymentProof.name,
+                item.localTransaction.buyerName,
+                item.localTransaction.paymentProof.dataUrl
+              );
+            } catch {
+              ocrResult = item.localTransaction.ocr;
+            }
+          }
+
+          await finalizeUploadedTransaction(
+            item.localId,
+            uploadRes.id,
+            ocrResult,
+            gasUrl,
+            authToken
+          );
+          await removeOfflineQueueItem(item.localId);
+          const remaining = await getAllOfflineQueue();
+          setOfflineQueueCount(remaining.length);
+          pushToast(
+            'success',
+            `Sinkronisasi offline: ${item.input.buyerName} terkirim ke Google Sheets.`
+          );
+        } catch (err) {
+          if (isLikelyNetworkError(err)) {
+            break;
+          }
+          const errMsg = err instanceof Error ? err.message : 'Gagal mengirim antrean.';
+          await putOfflineQueueItem({
+            ...item,
+            retryCount: item.retryCount + 1,
+            lastError: errMsg,
+          });
+        }
+      }
+    } finally {
+      const remaining = await getAllOfflineQueue();
+      setOfflineQueueCount(remaining.length);
+      isFlushingQueueRef.current = false;
+      setUploadCount((c) => Math.max(0, c - 1));
+    }
+  }, [authToken, finalizeUploadedTransaction, gasUrl, isLiveBackend, pushToast]);
+
+  // Listen to browser online/offline events & auto-sync queued transactions when back online
+  useEffect(() => {
+    const handleOnline = () => {
+      setIsOnline(true);
+      if (isLiveBackend && authToken) {
+        void syncOfflineQueue();
+      }
+    };
+    const handleOffline = () => {
+      setIsOnline(false);
+      if (isLiveBackend) {
+        pushToast(
+          'warning',
+          'Koneksi internet terputus. Input transaksi tetap bisa disimpan di antrean offline.'
+        );
+      }
+    };
+    window.addEventListener('online', handleOnline);
+    window.addEventListener('offline', handleOffline);
+    return () => {
+      window.removeEventListener('online', handleOnline);
+      window.removeEventListener('offline', handleOffline);
+    };
+  }, [authToken, isLiveBackend, pushToast, syncOfflineQueue]);
+
+  // Auto-flush queue on startup or periodic retry when online and items are queued
+  useEffect(() => {
+    if (!isLiveBackend || !authToken || !isOnline || offlineQueueCount === 0) return;
+    void syncOfflineQueue();
+    const timer = setInterval(() => {
+      void syncOfflineQueue();
+    }, 25000);
+    return () => clearInterval(timer);
+  }, [authToken, isLiveBackend, isOnline, offlineQueueCount, syncOfflineQueue]);
+
   const ocrActiveCount = useMemo(
     () => transactions.filter((t) => t.dataStatus === 'Diproses').length,
     [transactions]
@@ -1338,6 +1655,9 @@ export const AppStoreProvider: React.FC<{ children: React.ReactNode }> = ({ chil
     gasUrl,
     isLiveBackend,
     isSyncing,
+    isOnline,
+    offlineQueueCount,
+    syncOfflineQueue,
     updateGasUrl,
     refreshFromBackend,
     login,

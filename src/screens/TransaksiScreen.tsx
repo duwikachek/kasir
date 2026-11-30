@@ -241,6 +241,9 @@ export const TransaksiScreen: React.FC = () => {
                       {t.dataStatus === 'Perlu dicek' && <Badge variant="warning">Perlu dicek</Badge>}
                       {t.dataStatus === 'Diproses' && <Badge variant="neutral">Diproses OCR</Badge>}
                       {t.dataStatus === 'Dibatalkan' && <Badge variant="error">Dibatalkan</Badge>}
+                      {t.pendingOfflineSync && (
+                        <Badge variant="warning">Antrean Offline</Badge>
+                      )}
 
                       {!isCancelled && t.dataStatus !== 'Diproses' && (
                         <Badge

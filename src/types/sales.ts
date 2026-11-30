@@ -79,6 +79,7 @@ export interface Transaction {
   flagReason?: string;
   fulfillmentStage: FulfillmentStage;
   trackingNumber?: string;
+  pendingOfflineSync?: boolean;
   history: HistoryEntry[];
 }
 

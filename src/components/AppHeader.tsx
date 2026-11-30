@@ -16,6 +16,9 @@ export const AppHeader: React.FC = () => {
     ocrActiveCount,
     isLiveBackend,
     isSyncing,
+    isOnline,
+    offlineQueueCount,
+    syncOfflineQueue,
     refreshFromBackend,
     logout,
     resetDemoData,
@@ -45,6 +48,39 @@ export const AppHeader: React.FC = () => {
         </div>
 
         <div className="flex items-center gap-gutter-xs shrink-0">
+          {isLiveBackend && (!isOnline || offlineQueueCount > 0) && (
+            <button
+              type="button"
+              onClick={() => {
+                if (isOnline && offlineQueueCount > 0) {
+                  void syncOfflineQueue();
+                }
+              }}
+              disabled={!isOnline || isSyncing}
+              title={
+                !isOnline
+                  ? `Offline${offlineQueueCount > 0 ? ` · ${offlineQueueCount} transaksi menunggu sinyal` : ''}`
+                  : `${offlineQueueCount} transaksi di antrean offline — klik untuk kirim sekarang`
+              }
+              className={`flex items-center gap-gutter-xs px-gutter-sm py-gutter-xs rounded-full border transition-colors ${
+                !isOnline
+                  ? 'bg-error/10 border-error/40 text-error'
+                  : 'bg-warning/15 border-warning/40 text-warning hover:bg-warning/25'
+              }`}
+            >
+              <span className="material-symbols-outlined text-body-md" aria-hidden="true">
+                {!isOnline ? 'cloud_off' : 'cloud_upload'}
+              </span>
+              <span className="font-label text-label-sm">
+                {!isOnline
+                  ? offlineQueueCount > 0
+                    ? `Offline (${offlineQueueCount})`
+                    : 'Offline'
+                  : `Antre (${offlineQueueCount})`}
+              </span>
+            </button>
+          )}
+
           <div
             className="flex items-center gap-gutter-xs px-gutter-sm py-gutter-xs rounded-full bg-surface-container border border-neutral-20"
             title={ocrActiveCount > 0 ? 'OCR sedang membaca bukti di latar belakang' : 'OCR browser siap'}
@@ -64,8 +100,13 @@ export const AppHeader: React.FC = () => {
           {isLiveBackend ? (
             <button
               type="button"
-              onClick={() => void refreshFromBackend()}
-              disabled={isSyncing}
+              onClick={() => {
+                if (offlineQueueCount > 0) {
+                  void syncOfflineQueue();
+                }
+                void refreshFromBackend();
+              }}
+              disabled={isSyncing || !isOnline}
               title="Muat ulang dari Google Sheets"
               aria-label="Muat ulang dari Google Sheets"
               className="inline-flex items-center justify-center w-8 h-8 rounded-DEFAULT bg-surface-container text-primary hover:bg-surface-container-high border border-neutral-20 transition-colors duration-state-change disabled:opacity-50"
