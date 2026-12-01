@@ -12,6 +12,8 @@ export interface UserAccount {
 
 export type ShippingType = 'termasuk' | 'terpisah' | 'tanpa';
 
+export type PaymentType = 'lunas' | 'dp';
+
 export type DataStatus = 'Diproses' | 'Perlu dicek' | 'Siap' | 'Dibatalkan';
 
 export type FundsStatus = 'Belum dicek' | 'Dana sudah masuk';
@@ -79,6 +81,14 @@ export interface Transaction {
   flagReason?: string;
   fulfillmentStage: FulfillmentStage;
   trackingNumber?: string;
+  paymentType?: PaymentType;
+  agreedTotalAmount?: number;
+  dpAmount?: number;
+  settlementDueDate?: string;
+  settlementAmount?: number;
+  settlementProof?: ImageAttachment;
+  settlementFundsStatus?: FundsStatus;
+  settlementPaidAt?: string;
   pendingOfflineSync?: boolean;
   history: HistoryEntry[];
 }
@@ -90,6 +100,8 @@ export interface ReportSummary {
   cancelledCount: number;
   uncheckedFundsCount: number;
   pendingShippingCount: number;
+  pendingDpCount: number;
+  totalPendingDpBalance: number;
   totalPairs: number;
   totalReceived: number;
   totalShipping: number;

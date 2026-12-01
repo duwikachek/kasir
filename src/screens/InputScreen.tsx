@@ -1,8 +1,9 @@
 import React, { useRef, useState } from 'react';
 import { Badge } from '../components/Badge';
 import { useAppStore } from '../context/AppStore';
-import { ImageAttachment, ShippingType } from '../types/sales';
+import { ImageAttachment, PaymentType, ShippingType } from '../types/sales';
 import { computeFileFingerprint } from '../utils/calculations';
+import { formatRupiah } from '../utils/format';
 import { compressImageForUpload } from '../utils/imageCompress';
 
 async function fileToAttachment(
@@ -75,6 +76,10 @@ export const InputScreen: React.FC = () => {
   const [shippingIncluded, setShippingIncluded] = useState('');
   const [shippingSeparate, setShippingSeparate] = useState('');
   const [shippingProof, setShippingProof] = useState<ImageAttachment | null>(null);
+  const [paymentType, setPaymentType] = useState<PaymentType>('lunas');
+  const [agreedTotalAmount, setAgreedTotalAmount] = useState('');
+  const [dpAmount, setDpAmount] = useState('');
+  const [settlementDueDate, setSettlementDueDate] = useState('');
   const [discountAmount, setDiscountAmount] = useState('0');
   const [formError, setFormError] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
@@ -122,6 +127,10 @@ export const InputScreen: React.FC = () => {
     setShippingIncluded('');
     setShippingSeparate('');
     setShippingProof(null);
+    setPaymentType('lunas');
+    setAgreedTotalAmount('');
+    setDpAmount('');
+    setSettlementDueDate('');
     setDiscountAmount('0');
     setFormError(null);
     setClientRequestId(`req-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`);
@@ -167,6 +176,17 @@ export const InputScreen: React.FC = () => {
       return;
     }
 
+    const agreedVal = Number(agreedTotalAmount || 0);
+    const dpVal = Number(dpAmount || 0);
+    if (paymentType === 'dp' && agreedVal <= 0) {
+      setFormError('Total harga kesepakatan wajib diisi (> Rp0) untuk transaksi DP.');
+      return;
+    }
+    if (paymentType === 'dp' && dpVal > agreedVal) {
+      setFormError('Nominal DP tidak boleh melebihi total harga kesepakatan.');
+      return;
+    }
+
     setSubmitting(true);
     const res = await createTransaction({
       buyerName: buyerName.trim(),
@@ -178,6 +198,10 @@ export const InputScreen: React.FC = () => {
       paymentProof,
       shoePhotos,
       shippingProof: shippingType === 'terpisah' ? shippingProof ?? undefined : undefined,
+      paymentType,
+      agreedTotalAmount: paymentType === 'dp' ? agreedVal : undefined,
+      dpAmount: paymentType === 'dp' && dpVal > 0 ? dpVal : undefined,
+      settlementDueDate: paymentType === 'dp' && settlementDueDate ? settlementDueDate : undefined,
       clientRequestId,
     });
     setSubmitting(false);
@@ -609,6 +633,119 @@ export const InputScreen: React.FC = () => {
                   </span>
                   <span>Unggah bukti ongkir (boleh menyusul)</span>
                 </button>
+              )}
+            </div>
+          )}
+        </section>
+
+        {/* 4B. Status Pembayaran: Lunas vs DP (Uang Muka) */}
+        <section
+          aria-labelledby="section-pembayaran-dp"
+          className="flex flex-col gap-gutter-md p-gutter-lg rounded-md bg-surface-container-low border border-neutral-20"
+        >
+          <div className="flex items-center justify-between gap-gutter-sm">
+            <h2 id="section-pembayaran-dp" className="font-title text-title-md text-on-surface">
+              Status pembayaran
+            </h2>
+            <Badge variant={paymentType === 'dp' ? 'warning' : 'success'}>
+              {paymentType === 'dp' ? 'DP / Belum Lunas' : 'Lunas'}
+            </Badge>
+          </div>
+
+          <div className="grid grid-cols-2 gap-gutter-sm">
+            <button
+              type="button"
+              onClick={() => {
+                setPaymentType('lunas');
+                setFormError(null);
+              }}
+              className={`py-gutter-sm px-gutter-md rounded-DEFAULT border font-label text-label-md transition-colors ${
+                paymentType === 'lunas'
+                  ? 'bg-primary-container text-on-primary-container border-primary-container'
+                  : 'bg-surface-container-lowest text-on-surface border-neutral-20 hover:border-outline'
+              }`}
+            >
+              Bayar Lunas
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                setPaymentType('dp');
+                setFormError(null);
+              }}
+              className={`py-gutter-sm px-gutter-md rounded-DEFAULT border font-label text-label-md transition-colors ${
+                paymentType === 'dp'
+                  ? 'bg-primary-container text-on-primary-container border-primary-container'
+                  : 'bg-surface-container-lowest text-on-surface border-neutral-20 hover:border-outline'
+              }`}
+            >
+              DP (Uang Muka)
+            </button>
+          </div>
+
+          {paymentType === 'dp' && (
+            <div className="flex flex-col gap-gutter-md pt-gutter-xs">
+              <label className="flex flex-col gap-gutter-xs w-full">
+                <span className="font-label text-label-md text-on-surface">
+                  Total harga kesepakatan (Rp) <span className="text-error">*</span>
+                </span>
+                <input
+                  type="number"
+                  inputMode="numeric"
+                  min={1}
+                  placeholder="Contoh: 500000"
+                  value={agreedTotalAmount}
+                  onChange={(e) => {
+                    setAgreedTotalAmount(e.target.value);
+                    setFormError(null);
+                  }}
+                  className="w-full px-gutter-lg py-gutter-md rounded-md bg-surface-container-lowest border border-neutral-20 text-on-surface font-mono text-mono-md tabular-nums placeholder:text-neutral-50 focus:border-primary-container focus:ring-1 focus:ring-primary-container focus:outline-none"
+                />
+              </label>
+
+              <div className="grid grid-cols-2 gap-gutter-sm">
+                <label className="flex flex-col gap-gutter-xs w-full">
+                  <span className="font-label text-label-sm text-on-surface">
+                    Nominal DP (opsional)
+                  </span>
+                  <input
+                    type="number"
+                    inputMode="numeric"
+                    min={0}
+                    placeholder="Otomatis dari OCR"
+                    value={dpAmount}
+                    onChange={(e) => {
+                      setDpAmount(e.target.value);
+                      setFormError(null);
+                    }}
+                    className="w-full px-gutter-md py-gutter-sm rounded-md bg-surface-container-lowest border border-neutral-20 text-on-surface font-mono text-mono-sm tabular-nums placeholder:text-neutral-50 focus:border-primary-container focus:outline-none"
+                  />
+                </label>
+
+                <label className="flex flex-col gap-gutter-xs w-full">
+                  <span className="font-label text-label-sm text-on-surface">
+                    Jatuh tempo (opsional)
+                  </span>
+                  <input
+                    type="date"
+                    value={settlementDueDate}
+                    onChange={(e) => setSettlementDueDate(e.target.value)}
+                    className="w-full px-gutter-md py-gutter-sm rounded-md bg-surface-container-lowest border border-neutral-20 text-on-surface font-body text-body-sm focus:border-primary-container focus:outline-none"
+                  />
+                </label>
+              </div>
+
+              {Number(agreedTotalAmount || 0) > 0 && (
+                <div className="flex items-center justify-between px-gutter-md py-gutter-sm rounded-DEFAULT bg-warning/10 border border-warning/30">
+                  <span className="font-label text-label-sm text-warning">
+                    {Number(dpAmount || 0) > 0 ? 'Estimasi sisa tagihan:' : 'Paket ditahan (Hold) hingga lunas'}
+                  </span>
+                  {Number(dpAmount || 0) > 0 && (
+                    <span className="font-mono text-mono-sm text-warning font-semibold tabular-nums">
+                      {formatRupiah(Math.max(0, Number(agreedTotalAmount || 0) - Number(dpAmount || 0)))}
+                    </span>
+                  )}
+                </div>
               )}
             </div>
           )}

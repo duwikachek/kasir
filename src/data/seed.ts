@@ -76,6 +76,8 @@ export const SEED_SESSION: SalesSession = {
         cancelledCount: 1,
         uncheckedFundsCount: 2,
         pendingShippingCount: 1,
+        pendingDpCount: 0,
+        totalPendingDpBalance: 0,
         totalPairs: 4,
         totalReceived: 450000,
         totalShipping: 50000,

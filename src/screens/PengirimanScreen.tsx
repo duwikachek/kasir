@@ -158,6 +158,7 @@ export const PengirimanScreen: React.FC = () => {
         ) : (
           filtered.map((t) => {
             const thumb = t.shoePhotos[0]?.dataUrl ?? t.paymentProof.dataUrl;
+            const isUnpaidDp = t.paymentType === 'dp' && !t.settlementProof;
             const ongkirSummary =
               t.shippingType === 'termasuk'
                 ? `Ongkir termasuk ${formatRupiah(t.shippingIncludedAmount)}`
@@ -213,7 +214,11 @@ export const PengirimanScreen: React.FC = () => {
                         </Badge>
                       )}
                       {activeStage === 'Kirim' && <Badge variant="warning">Dalam pengiriman</Badge>}
-                      {activeStage === 'Hold' && <Badge variant="warning">Hold</Badge>}
+                      {activeStage === 'Hold' && (
+                        <Badge variant="warning">
+                          {isUnpaidDp ? 'Hold · Belum lunas DP' : 'Hold'}
+                        </Badge>
+                      )}
                       {activeStage === 'Selesai' && <Badge variant="success">Selesai</Badge>}
                     </div>
                   </div>
@@ -254,10 +259,11 @@ export const PengirimanScreen: React.FC = () => {
                     {activeStage === 'Hold' && (
                       <button
                         type="button"
+                        disabled={isUnpaidDp}
                         onClick={() => updateFulfillmentStage(t.id, 'Kemas')}
-                        className="inline-flex items-center justify-center px-gutter-lg py-gutter-sm rounded-DEFAULT bg-primary-container text-on-primary-container font-label text-label-md hover:bg-primary transition-colors duration-state-change"
+                        className="inline-flex items-center justify-center px-gutter-lg py-gutter-sm rounded-DEFAULT bg-primary-container text-on-primary-container font-label text-label-md hover:bg-primary transition-colors duration-state-change disabled:opacity-45 disabled:cursor-not-allowed"
                       >
-                        Lanjut Kemas
+                        {isUnpaidDp ? 'Menunggu Pelunasan DP' : 'Lanjut Kemas'}
                       </button>
                     )}
                   </footer>

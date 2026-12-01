@@ -22,6 +22,7 @@ import {
   AppRoute,
   FulfillmentStage,
   ImageAttachment,
+  PaymentType,
   ReceiptOcrData,
   ReportSummary,
   SalesSession,
@@ -58,6 +59,10 @@ export interface CreateTransactionInput {
   paymentProof: ImageAttachment;
   shoePhotos: ImageAttachment[];
   shippingProof?: ImageAttachment;
+  paymentType?: PaymentType;
+  agreedTotalAmount?: number;
+  dpAmount?: number;
+  settlementDueDate?: string;
   clientRequestId?: string;
 }
 
@@ -120,8 +125,13 @@ interface AppStoreValue {
     expectedVersion: number,
     reason?: string
   ) => Promise<{ ok: boolean; error?: string }>;
-  markFundsReceived: (id: string, target: 'main' | 'shipping') => Promise<void>;
+  markFundsReceived: (id: string, target: 'main' | 'shipping' | 'settlement') => Promise<void>;
   attachSeparateShippingProof: (
+    id: string,
+    amount: number,
+    proof: ImageAttachment
+  ) => Promise<void>;
+  attachSettlementProof: (
     id: string,
     amount: number,
     proof: ImageAttachment
@@ -460,7 +470,10 @@ export const AppStoreProvider: React.FC<{ children: React.ReactNode }> = ({ chil
                 ocr: ocrResult,
                 dataStatus: computedStatus,
                 flagReason: computedFlag,
-                fulfillmentStage: computedStatus === 'Siap' ? 'Kemas' : 'Hold',
+                fulfillmentStage:
+                  computedStatus === 'Siap' && !(t.paymentType === 'dp' && !t.settlementProof)
+                    ? 'Kemas'
+                    : 'Hold',
                 history: [
                   ...t.history,
                   {
@@ -542,7 +555,10 @@ export const AppStoreProvider: React.FC<{ children: React.ReactNode }> = ({ chil
                 ocr: ocrResult,
                 dataStatus: computedStatus,
                 flagReason: computedFlag,
-                fulfillmentStage: computedStatus === 'Siap' ? 'Kemas' : 'Hold',
+                fulfillmentStage:
+                  computedStatus === 'Siap' && !(t.paymentType === 'dp' && !t.settlementProof)
+                    ? 'Kemas'
+                    : 'Hold',
                 history: [
                   ...t.history,
                   {
@@ -633,6 +649,13 @@ export const AppStoreProvider: React.FC<{ children: React.ReactNode }> = ({ chil
         dataStatus: 'Diproses',
         fundsStatus: 'Belum dicek',
         fulfillmentStage: 'Hold',
+        paymentType: input.paymentType ?? 'lunas',
+        agreedTotalAmount:
+          input.paymentType === 'dp' ? input.agreedTotalAmount ?? 0 : undefined,
+        dpAmount: input.paymentType === 'dp' ? input.dpAmount ?? 0 : undefined,
+        settlementDueDate:
+          input.paymentType === 'dp' ? input.settlementDueDate || undefined : undefined,
+        settlementFundsStatus: input.paymentType === 'dp' ? 'Belum dicek' : undefined,
         history: [
           {
             id: `hist-${Date.now()}`,
@@ -716,6 +739,10 @@ export const AppStoreProvider: React.FC<{ children: React.ReactNode }> = ({ chil
               paymentProof: input.paymentProof,
               shoePhotos: input.shoePhotos,
               shippingProof: input.shippingProof,
+              paymentType: input.paymentType ?? 'lunas',
+              agreedTotalAmount: input.agreedTotalAmount ?? 0,
+              dpAmount: input.dpAmount ?? 0,
+              settlementDueDate: input.settlementDueDate ?? '',
             }),
             runBrowserOcr(
               newTrx.paymentProof.name,
@@ -1003,7 +1030,7 @@ export const AppStoreProvider: React.FC<{ children: React.ReactNode }> = ({ chil
   );
 
   const markFundsReceived = useCallback(
-    async (id: string, targetField: 'main' | 'shipping') => {
+    async (id: string, targetField: 'main' | 'shipping' | 'settlement') => {
       if (currentUser?.role !== 'admin') {
         pushToast('error', 'Hanya Admin yang dapat menandai dana masuk.');
         return;
@@ -1035,12 +1062,15 @@ export const AppStoreProvider: React.FC<{ children: React.ReactNode }> = ({ chil
         prev.map((t) => {
           if (t.id !== id) return t;
           const isMain = targetField === 'main';
+          const isShipping = targetField === 'shipping';
+          const isSettlement = targetField === 'settlement';
           return {
             ...t,
             updatedAt: nowIso,
             version: t.version + 1,
             fundsStatus: isMain ? 'Dana sudah masuk' : t.fundsStatus,
-            shippingFundsStatus: !isMain ? 'Dana sudah masuk' : t.shippingFundsStatus,
+            shippingFundsStatus: isShipping ? 'Dana sudah masuk' : t.shippingFundsStatus,
+            settlementFundsStatus: isSettlement ? 'Dana sudah masuk' : t.settlementFundsStatus,
             history: [
               ...t.history,
               {
@@ -1049,6 +1079,8 @@ export const AppStoreProvider: React.FC<{ children: React.ReactNode }> = ({ chil
                 userName: currentUser.name,
                 action: isMain
                   ? 'Tandai Dana sudah masuk (pembayaran utama)'
+                  : isSettlement
+                  ? 'Tandai Dana sudah masuk (pelunasan DP)'
                   : 'Tandai Dana sudah masuk (ongkir terpisah)',
                 oldValue: 'Belum dicek',
                 newValue: 'Dana sudah masuk',
@@ -1114,6 +1146,67 @@ export const AppStoreProvider: React.FC<{ children: React.ReactNode }> = ({ chil
         })
       );
       pushToast('success', 'Bukti ongkir menyusul berhasil ditambahkan.');
+    },
+    [accounts, authToken, currentUser, gasUrl, isLiveBackend, pushToast]
+  );
+
+  const attachSettlementProof = useCallback(
+    async (id: string, amount: number, proof: ImageAttachment) => {
+      let paidAt = new Date().toISOString();
+      if (isLiveBackend && authToken) {
+        try {
+          setIsSyncing(true);
+          const res = await callGasApi<{ ok: boolean; settlementPaidAt?: string; error?: string }>(
+            gasUrl,
+            {
+              action: 'attachSettlement',
+              token: authToken,
+              id,
+              amount,
+              proof,
+            }
+          );
+          setIsSyncing(false);
+          if (!res.ok) {
+            pushToast('error', res.error ?? 'Gagal mengunggah bukti pelunasan.');
+            return;
+          }
+          if (res.settlementPaidAt) paidAt = res.settlementPaidAt;
+        } catch (err) {
+          setIsSyncing(false);
+          pushToast('error', err instanceof Error ? err.message : 'Koneksi gagal.');
+          return;
+        }
+      }
+
+      const user = currentUser ?? accounts[0];
+      setTransactions((prev) =>
+        prev.map((t) => {
+          if (t.id !== id) return t;
+          return {
+            ...t,
+            updatedAt: paidAt,
+            version: t.version + 1,
+            settlementAmount: amount,
+            settlementProof: proof,
+            settlementFundsStatus: 'Belum dicek',
+            settlementPaidAt: paidAt,
+            fulfillmentStage: t.dataStatus === 'Siap' ? 'Kemas' : t.fulfillmentStage,
+            history: [
+              ...t.history,
+              {
+                id: `hist-${Date.now()}`,
+                timestamp: paidAt,
+                userName: user.name,
+                action: `Upload bukti pelunasan DP (Rp${amount})`,
+                oldValue: 'Belum lunas',
+                newValue: 'Lunas',
+              },
+            ],
+          };
+        })
+      );
+      pushToast('success', 'Bukti pelunasan berhasil disimpan. Transaksi siap dikemas.');
     },
     [accounts, authToken, currentUser, gasUrl, isLiveBackend, pushToast]
   );
@@ -1516,6 +1609,10 @@ export const AppStoreProvider: React.FC<{ children: React.ReactNode }> = ({ chil
             paymentProof: item.input.paymentProof,
             shoePhotos: item.input.shoePhotos,
             shippingProof: item.input.shippingProof,
+            paymentType: item.input.paymentType ?? 'lunas',
+            agreedTotalAmount: item.input.agreedTotalAmount ?? 0,
+            dpAmount: item.input.dpAmount ?? 0,
+            settlementDueDate: item.input.settlementDueDate ?? '',
           });
 
           if (!uploadRes.ok || !uploadRes.id) {
@@ -1668,6 +1765,7 @@ export const AppStoreProvider: React.FC<{ children: React.ReactNode }> = ({ chil
     cancelTransaction,
     markFundsReceived,
     attachSeparateShippingProof,
+    attachSettlementProof,
     updateFulfillmentStage,
     closeSessionAndSaveReport,
     openNewSession,

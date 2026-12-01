@@ -143,6 +143,22 @@ export const LaporanScreen: React.FC = () => {
         </article>
       </section>
 
+      {summary.pendingDpCount > 0 && (
+        <article className="flex items-center justify-between gap-gutter-md p-gutter-md rounded-md bg-warning/10 border border-warning/30">
+          <div className="flex flex-col gap-gutter-xs">
+            <span className="font-label text-label-md text-warning">
+              Piutang DP (Belum Lunas)
+            </span>
+            <span className="font-label text-label-sm text-neutral-70">
+              {summary.pendingDpCount} transaksi menunggu pelunasan
+            </span>
+          </div>
+          <span className="font-mono text-mono-lg text-warning font-semibold tabular-nums">
+            {formatRupiah(summary.totalPendingDpBalance)}
+          </span>
+        </article>
+      )}
+
       {/* Per-Operator Breakdown */}
       <section
         aria-labelledby="section-penginput"

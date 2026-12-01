@@ -63,6 +63,13 @@ function setupSpreadsheet() {
     'Tahap pengiriman',
     'Nomor resi',
     'Client Request ID',
+    'Jenis bayar',
+    'Total kesepakatan',
+    'Nominal DP',
+    'Jatuh tempo DP',
+    'Nominal pelunasan',
+    'Status dana pelunasan',
+    'Waktu pelunasan',
   ]);
 
   ensureSheet_(ss, TABS.FILE, [
@@ -178,6 +185,7 @@ function getOrCreateDriveFolder_() {
 
 var DRIVE_SUBFOLDER_MAP = {
   'bukti pembayaran': 'Bukti Pembayaran',
+  'bukti pelunasan': 'Bukti Pembayaran',
   'foto sepatu': 'Foto Sepatu',
   'bukti ongkir': 'Bukti Ongkir',
 };
@@ -277,6 +285,8 @@ function doPost(e) {
         return jsonResponse_(withLock_(function () { return handleMarkFunds_(user, body); }));
       case 'attachShipping':
         return jsonResponse_(withLock_(function () { return handleAttachShipping_(user, body); }));
+      case 'attachSettlement':
+        return jsonResponse_(withLock_(function () { return handleAttachSettlement_(user, body); }));
       case 'updateFulfillment':
         return jsonResponse_(withLock_(function () { return handleUpdateFulfillment_(user, body); }));
       case 'closeSession':
@@ -490,10 +500,12 @@ function handleBootstrap_(user) {
     var trxFiles = filesByTrx[id] || [];
     var paymentProof = findFirstFile_(trxFiles, 'bukti pembayaran');
     var shippingProof = findFirstFile_(trxFiles, 'bukti ongkir');
+    var settlementProof = findFirstFile_(trxFiles, 'bukti pelunasan');
     var shoePhotos = trxFiles.filter(function (x) {
       return x.jenis === 'foto sepatu';
     });
     var shipOcr = r[14] ? JSON.parse(String(r[14])) : undefined;
+    var payType = r[29] ? String(r[29]) : 'lunas';
 
     transactions.push({
       id: id,
@@ -528,6 +540,14 @@ function handleBootstrap_(user) {
       flagReason: r[25] ? String(r[25]) : undefined,
       fulfillmentStage: String(r[26] || 'Hold'),
       trackingNumber: r[27] ? String(r[27]) : undefined,
+      paymentType: payType,
+      agreedTotalAmount: r[30] !== '' && r[30] !== undefined ? Number(r[30]) : undefined,
+      dpAmount: r[31] !== '' && r[31] !== undefined ? Number(r[31]) : undefined,
+      settlementDueDate: r[32] ? String(r[32]) : undefined,
+      settlementAmount: r[33] !== '' && r[33] !== undefined ? Number(r[33]) : undefined,
+      settlementProof: settlementProof || undefined,
+      settlementFundsStatus: r[34] ? String(r[34]) : undefined,
+      settlementPaidAt: r[35] ? String(r[35]) : undefined,
       paymentProof: paymentProof || { id: '', name: 'Tidak tersedia', dataUrl: '', fingerprint: '', createdAt: '' },
       shoePhotos: shoePhotos,
       history: histByTrx[id] || [],
@@ -611,6 +631,11 @@ function handleCreateTransaction_(user, body) {
 
   var shippingFundsStatus = body.shippingType === 'terpisah' ? 'Belum dicek' : 'Dana sudah masuk';
 
+  var payType = body.paymentType === 'dp' ? 'dp' : 'lunas';
+  var agreedTotal = payType === 'dp' ? Number(body.agreedTotalAmount || 0) : 0;
+  var dpAmt = payType === 'dp' ? Number(body.dpAmount || 0) : 0;
+  var dueDate = payType === 'dp' ? String(body.settlementDueDate || '') : '';
+
   trxSheet.appendRow([
     trxId,
     body.sessionId || 'sesi-1',
@@ -641,6 +666,13 @@ function handleCreateTransaction_(user, body) {
     'Hold',
     '',
     clientReqId,
+    payType,
+    agreedTotal || '',
+    dpAmt || '',
+    dueDate,
+    '',
+    payType === 'dp' ? 'Belum dicek' : '',
+    '',
   ]);
 
   appendHistory_(ss, user.name, trxId, 'Transaksi disimpan & masuk antrean OCR', '', 'Diproses');
@@ -733,7 +765,8 @@ function handleUpdateOcrAndStatus_(user, body) {
   sheet.getRange(idx, 23).setValue(ocr.transferStatusText || '');
   sheet.getRange(idx, 24).setValue(nextStatus);
   sheet.getRange(idx, 26).setValue(body.flagReason || '');
-  sheet.getRange(idx, 27).setValue(nextStatus === 'Siap' ? 'Kemas' : 'Hold');
+  var isUnpaidDp = String(sheet.getRange(idx, 30).getValue()) === 'dp' && !String(sheet.getRange(idx, 36).getValue());
+  sheet.getRange(idx, 27).setValue(nextStatus === 'Siap' && !isUnpaidDp ? 'Kemas' : 'Hold');
 
   appendHistory_(ss, 'Sistem OCR (' + user.name + ')', body.id, 'OCR selesai → ' + nextStatus, 'Diproses', nextStatus);
   return { ok: true, version: curVersion + 1 };
@@ -764,7 +797,8 @@ function handleApproveChecked_(user, body) {
   sheet.getRange(idx, 23).setValue('Berhasil');
   sheet.getRange(idx, 24).setValue('Siap');
   sheet.getRange(idx, 26).setValue('');
-  sheet.getRange(idx, 27).setValue('Kemas');
+  var isUnpaidDpApprove = String(sheet.getRange(idx, 30).getValue()) === 'dp' && !String(sheet.getRange(idx, 36).getValue());
+  sheet.getRange(idx, 27).setValue(isUnpaidDpApprove ? 'Hold' : 'Kemas');
 
   appendHistory_(
     ss,
@@ -833,13 +867,39 @@ function handleMarkFunds_(user, body) {
   if (idx === -1) return { ok: false, error: 'Transaksi tidak ditemukan.' };
 
   var curVersion = Number(sheet.getRange(idx, 5).getValue() || 1);
-  var col = body.target === 'shipping' ? 14 : 25;
+  var col = body.target === 'shipping' ? 14 : body.target === 'settlement' ? 35 : 25;
   sheet.getRange(idx, 4).setValue(nowWibIso_());
   sheet.getRange(idx, 5).setValue(curVersion + 1);
   sheet.getRange(idx, col).setValue('Dana sudah masuk');
 
   appendHistory_(ss, user.name, body.id, 'Tandai Dana sudah masuk (' + (body.target || 'main') + ')', 'Belum dicek', 'Dana sudah masuk');
   return { ok: true, version: curVersion + 1 };
+}
+
+function handleAttachSettlement_(user, body) {
+  if (user.role === 'atasan') return { ok: false, error: 'Akses ditolak.' };
+  var ss = SpreadsheetApp.getActiveSpreadsheet();
+  var sheet = ss.getSheetByName(TABS.TRANSAKSI);
+  var idx = findTrxRowIndex_(sheet, body.id);
+  if (idx === -1) return { ok: false, error: 'Transaksi tidak ditemukan.' };
+
+  var folder = getOrCreateDriveFolder_();
+  var fileInfo = saveImageToDrive_(folder, ss, body.id, 'bukti pelunasan', body.proof);
+  var curVersion = Number(sheet.getRange(idx, 5).getValue() || 1);
+  var nowIso = nowWibIso_();
+  var dataStatus = String(sheet.getRange(idx, 24).getValue());
+
+  sheet.getRange(idx, 4).setValue(nowIso);
+  sheet.getRange(idx, 5).setValue(curVersion + 1);
+  sheet.getRange(idx, 34).setValue(Number(body.amount || 0));
+  sheet.getRange(idx, 35).setValue('Belum dicek');
+  sheet.getRange(idx, 36).setValue(nowIso);
+  if (dataStatus === 'Siap') {
+    sheet.getRange(idx, 27).setValue('Kemas');
+  }
+
+  appendHistory_(ss, user.name, body.id, 'Upload bukti pelunasan DP', 'Belum lunas', 'Lunas (Rp' + body.amount + ')');
+  return { ok: true, fileInfo: fileInfo, version: curVersion + 1, settlementPaidAt: nowIso };
 }
 
 function handleAttachShipping_(user, body) {

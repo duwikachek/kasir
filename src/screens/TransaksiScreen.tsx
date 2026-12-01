@@ -5,8 +5,9 @@ import { useAppStore } from '../context/AppStore';
 import { ImageAttachment, Transaction } from '../types/sales';
 import { computeFileFingerprint } from '../utils/calculations';
 import { formatDateTimeShort, formatRupiah, formatTimeWIB } from '../utils/format';
+import { compressImageForUpload } from '../utils/imageCompress';
 
-type FilterTab = 'semua' | 'siap' | 'dicek' | 'batal';
+type FilterTab = 'semua' | 'siap' | 'dicek' | 'dp' | 'batal';
 
 export const TransaksiScreen: React.FC = () => {
   const {
@@ -16,6 +17,7 @@ export const TransaksiScreen: React.FC = () => {
     updateTransactionDetails,
     cancelTransaction,
     attachSeparateShippingProof,
+    attachSettlementProof,
     setRoute,
     pushToast,
   } = useAppStore();
@@ -25,6 +27,7 @@ export const TransaksiScreen: React.FC = () => {
   const [detailTrx, setDetailTrx] = useState<Transaction | null>(null);
   const [editTrx, setEditTrx] = useState<Transaction | null>(null);
   const [ongkirTrx, setOngkirTrx] = useState<Transaction | null>(null);
+  const [dpTrx, setDpTrx] = useState<Transaction | null>(null);
 
   // Edit modal state
   const [editBuyer, setEditBuyer] = useState('');
@@ -37,6 +40,10 @@ export const TransaksiScreen: React.FC = () => {
   const [sepAmount, setSepAmount] = useState('');
   const [sepProof, setSepProof] = useState<ImageAttachment | null>(null);
 
+  // DP settlement modal state
+  const [settleAmount, setSettleAmount] = useState('');
+  const [settleProof, setSettleProof] = useState<ImageAttachment | null>(null);
+
   const isAdmin = currentUser?.role === 'admin';
   const isAtasan = currentUser?.role === 'atasan';
 
@@ -45,6 +52,9 @@ export const TransaksiScreen: React.FC = () => {
     return transactions.filter((t) => {
       if (filter === 'siap' && t.dataStatus !== 'Siap') return false;
       if (filter === 'dicek' && t.dataStatus !== 'Perlu dicek' && t.dataStatus !== 'Diproses') {
+        return false;
+      }
+      if (filter === 'dp' && (t.dataStatus === 'Dibatalkan' || t.paymentType !== 'dp' || Boolean(t.settlementProof))) {
         return false;
       }
       if (filter === 'batal' && t.dataStatus !== 'Dibatalkan') return false;
@@ -102,6 +112,42 @@ export const TransaksiScreen: React.FC = () => {
     });
   };
 
+  const readImageAttachment = async (file: File): Promise<ImageAttachment> => {
+    const fingerprint = await computeFileFingerprint(file);
+    const dataUrl = await compressImageForUpload(file, 1100, 0.75);
+    return {
+      id: `file-${Date.now()}`,
+      name: file.name,
+      dataUrl,
+      fingerprint,
+      createdAt: new Date().toISOString(),
+    };
+  };
+
+  const handleUploadSettleProof = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    setSettleProof(await readImageAttachment(file));
+    e.target.value = '';
+  };
+
+  const handleSaveSettleProof = () => {
+    if (!dpTrx) return;
+    const num = Number(settleAmount);
+    if (!num || num <= 0) {
+      pushToast('error', 'Nominal pelunasan harus lebih dari Rp0.');
+      return;
+    }
+    if (!settleProof) {
+      pushToast('error', 'Unggah gambar bukti transfer pelunasan terlebih dahulu.');
+      return;
+    }
+    void attachSettlementProof(dpTrx.id, num, settleProof);
+    setDpTrx(null);
+    setSettleAmount('');
+    setSettleProof(null);
+  };
+
   const handleSaveSepProof = () => {
     if (!ongkirTrx) return;
     const num = Number(sepAmount);
@@ -156,13 +202,14 @@ export const TransaksiScreen: React.FC = () => {
       <div
         role="tablist"
         aria-label="Filter status transaksi"
-        className="grid grid-cols-4 gap-gutter-xs p-gutter-xs rounded-md bg-surface-container-lowest border border-neutral-20"
+        className="grid grid-cols-5 gap-gutter-xs p-gutter-xs rounded-md bg-surface-container-lowest border border-neutral-20"
       >
         {(
           [
             { id: 'semua', label: 'Semua' },
             { id: 'siap', label: 'Siap' },
             { id: 'dicek', label: 'Dicek' },
+            { id: 'dp', label: 'DP' },
             { id: 'batal', label: 'Batal' },
           ] as const
         ).map((tab) => {
@@ -256,6 +303,30 @@ export const TransaksiScreen: React.FC = () => {
                       {t.shippingStatus === 'Ongkir menyusul' && !isCancelled && (
                         <Badge variant="warning">Ongkir menyusul</Badge>
                       )}
+
+                      {!isCancelled && t.paymentType === 'dp' && !t.settlementProof && (
+                        <Badge variant="warning">
+                          DP · Sisa{' '}
+                          {formatRupiah(
+                            Math.max(
+                              0,
+                              (t.agreedTotalAmount ?? 0) - (t.ocr.nominal ?? t.dpAmount ?? 0)
+                            )
+                          )}
+                        </Badge>
+                      )}
+
+                      {!isCancelled && t.paymentType === 'dp' && Boolean(t.settlementProof) && (
+                        <Badge
+                          variant={
+                            t.settlementFundsStatus === 'Dana sudah masuk' ? 'success' : 'primary'
+                          }
+                        >
+                          {t.settlementFundsStatus === 'Dana sudah masuk'
+                            ? 'DP Lunas · Dana masuk'
+                            : 'DP Lunas · Cek dana'}
+                        </Badge>
+                      )}
                     </div>
                   </div>
                 </header>
@@ -268,6 +339,36 @@ export const TransaksiScreen: React.FC = () => {
                   >
                     Lihat Bukti
                   </button>
+
+                  {!isAtasan && !isCancelled && t.paymentType === 'dp' && !t.settlementProof && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        const paidDp = t.ocr.nominal ?? t.dpAmount ?? 0;
+                        const sisa = Math.max(0, (t.agreedTotalAmount ?? 0) - paidDp);
+                        setDpTrx(t);
+                        setSettleAmount(sisa > 0 ? String(sisa) : '');
+                        setSettleProof(null);
+                      }}
+                      className="inline-flex items-center justify-center gap-gutter-xs px-gutter-md py-gutter-sm rounded-DEFAULT bg-warning-container text-on-warning-container font-label text-label-md hover:opacity-90 transition-opacity"
+                    >
+                      Upload Pelunasan
+                    </button>
+                  )}
+
+                  {isAdmin &&
+                    !isCancelled &&
+                    t.paymentType === 'dp' &&
+                    Boolean(t.settlementProof) &&
+                    t.settlementFundsStatus !== 'Dana sudah masuk' && (
+                      <button
+                        type="button"
+                        onClick={() => markFundsReceived(t.id, 'settlement')}
+                        className="inline-flex items-center justify-center gap-gutter-xs px-gutter-md py-gutter-sm rounded-DEFAULT bg-primary-container text-on-primary-container font-label text-label-md hover:bg-primary transition-colors duration-state-change"
+                      >
+                        Tandai Pelunasan Masuk
+                      </button>
+                    )}
 
                   {!isAtasan && !isCancelled && t.shippingStatus === 'Ongkir menyusul' && (
                     <button
@@ -605,6 +706,71 @@ export const TransaksiScreen: React.FC = () => {
                 className="py-gutter-sm rounded-DEFAULT bg-primary-container text-on-primary-container font-label text-label-md"
               >
                 Simpan Ongkir
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Upload Pelunasan DP Modal */}
+      {dpTrx && (
+        <div
+          role="dialog"
+          aria-modal="true"
+          aria-label="Upload bukti pelunasan DP"
+          className="fixed inset-0 z-50 bg-scrim/85 flex items-end sm:items-center justify-center p-gutter-md"
+          onClick={() => setDpTrx(null)}
+        >
+          <div
+            className="max-w-md w-full rounded-lg bg-surface-container-low border border-neutral-20 p-gutter-lg flex flex-col gap-gutter-md"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <h2 className="font-headline text-headline-md text-on-surface">
+              Pelunasan DP · {dpTrx.buyerName}
+            </h2>
+            <p className="font-body text-body-md text-neutral-70">
+              Total kesepakatan {formatRupiah(dpTrx.agreedTotalAmount ?? 0)} · DP dibayar{' '}
+              {formatRupiah(dpTrx.ocr.nominal ?? dpTrx.dpAmount ?? 0)}. Bukti pelunasan
+              ditambahkan ke transaksi yang sama ({dpTrx.pairCount} pasang).
+            </p>
+            <label className="flex flex-col gap-gutter-xs">
+              <span className="font-label text-label-md text-on-surface">
+                Nominal pelunasan (Rp)
+              </span>
+              <input
+                type="number"
+                inputMode="numeric"
+                placeholder="Contoh: 300000"
+                value={settleAmount}
+                onChange={(e) => setSettleAmount(e.target.value)}
+                className="w-full px-gutter-md py-gutter-sm rounded-md bg-surface-container-lowest border border-neutral-20 text-on-surface font-mono"
+              />
+            </label>
+            <label className="flex flex-col gap-gutter-xs">
+              <span className="font-label text-label-md text-on-surface">
+                Gambar bukti transfer pelunasan
+              </span>
+              <input
+                type="file"
+                accept="image/*"
+                onChange={handleUploadSettleProof}
+                className="font-label text-label-sm text-neutral-80"
+              />
+            </label>
+            <div className="grid grid-cols-2 gap-gutter-sm pt-gutter-xs">
+              <button
+                type="button"
+                onClick={() => setDpTrx(null)}
+                className="py-gutter-sm rounded-DEFAULT bg-surface-container-high text-on-surface font-label text-label-md"
+              >
+                Batal
+              </button>
+              <button
+                type="button"
+                onClick={handleSaveSettleProof}
+                className="py-gutter-sm rounded-DEFAULT bg-primary-container text-on-primary-container font-label text-label-md"
+              >
+                Simpan Pelunasan
               </button>
             </div>
           </div>

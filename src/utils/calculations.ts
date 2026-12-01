@@ -34,6 +34,16 @@ export function calculateReportSummary(
       (t.shippingStatus === 'Ongkir menyusul' || t.shippingStatus === 'Perlu dicek')
   ).length;
 
+  const pendingDpTransactions = transactions.filter(
+    (t) => t.dataStatus !== 'Dibatalkan' && t.paymentType === 'dp' && !t.settlementProof
+  );
+  const pendingDpCount = pendingDpTransactions.length;
+  const totalPendingDpBalance = pendingDpTransactions.reduce((sum, t) => {
+    const paidDp = t.ocr.nominal ?? t.dpAmount ?? 0;
+    const balance = Math.max(0, (t.agreedTotalAmount ?? 0) - paidDp);
+    return sum + balance;
+  }, 0);
+
   let totalPairs = 0;
   let totalPaymentProof = 0;
   let totalIncludedShipping = 0;
@@ -52,9 +62,10 @@ export function calculateReportSummary(
   >();
 
   for (const t of ready) {
-    const nominal = t.ocr.nominal ?? 0;
+    const nominal = t.ocr.nominal ?? t.dpAmount ?? 0;
+    const settlementPaid = t.settlementProof ? t.settlementAmount ?? 0 : 0;
     totalPairs += t.pairCount;
-    totalPaymentProof += nominal;
+    totalPaymentProof += nominal + settlementPaid;
     totalDiscount += t.discountAmount;
 
     if (t.shippingType === 'termasuk') {
@@ -94,6 +105,8 @@ export function calculateReportSummary(
     cancelledCount,
     uncheckedFundsCount,
     pendingShippingCount,
+    pendingDpCount,
+    totalPendingDpBalance,
     totalPairs,
     totalReceived,
     totalShipping,
