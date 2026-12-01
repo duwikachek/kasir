@@ -2,7 +2,19 @@ import React, { useEffect, useState } from 'react';
 import { Badge } from '../components/Badge';
 import { useAppStore } from '../context/AppStore';
 import { pingGasBackend } from '../services/api';
-import { UserRole } from '../types/sales';
+import { UserAccount, UserRole } from '../types/sales';
+
+export function isMainAdminUser(user: Pick<UserAccount, 'id' | 'username' | 'name' | 'role'> | null | undefined): boolean {
+  if (!user || user.role !== 'admin') return false;
+  const nameLower = user.name.trim().toLowerCase();
+  const unameLower = user.username.trim().toLowerCase();
+  return (
+    nameLower === 'dian' ||
+    unameLower === 'dian' ||
+    unameLower === 'dian.admin' ||
+    user.id === 'usr-dian'
+  );
+}
 
 const ROLE_OPTIONS: Array<{ value: UserRole; label: string; desc: string }> = [
   {
@@ -68,6 +80,8 @@ export const AdminScreen: React.FC = () => {
     );
   }
 
+  const mainAdmin = isMainAdminUser(currentUser);
+
   const handleCreate = async (e: React.FormEvent) => {
     e.preventDefault();
     setSubmitting(true);
@@ -125,9 +139,12 @@ export const AdminScreen: React.FC = () => {
             </span>
           </button>
           <div className="flex flex-col">
-            <h1 className="font-headline text-title-lg text-on-surface leading-tight">
-              Panel Admin
-            </h1>
+            <div className="flex items-center gap-gutter-xs">
+              <h1 className="font-headline text-title-lg text-on-surface leading-tight">
+                Panel Admin
+              </h1>
+              {mainAdmin && <Badge variant="primary">Admin Utama</Badge>}
+            </div>
             <span className="font-label text-label-sm text-neutral-70">
               Kelola akun, PIN &amp; peran pengguna
             </span>
@@ -149,7 +166,8 @@ export const AdminScreen: React.FC = () => {
         </button>
       </div>
 
-      {/* Form Tambah Pengguna */}
+      {/* Form Tambah Pengguna (Khusus Admin Utama: Dian) */}
+      {mainAdmin && (
       <section
         aria-labelledby="section-tambah-user"
         className="flex flex-col gap-gutter-md p-gutter-lg rounded-md bg-surface-container-low border border-neutral-20"
@@ -254,6 +272,7 @@ export const AdminScreen: React.FC = () => {
           </button>
         </form>
       </section>
+      )}
 
       {/* Daftar Pengguna */}
       <section
@@ -370,7 +389,8 @@ export const AdminScreen: React.FC = () => {
         </div>
       </section>
 
-      {/* Pengaturan Koneksi Backend (Khusus Admin) */}
+      {/* Pengaturan Koneksi Backend (Khusus Admin Utama: Dian) */}
+      {mainAdmin && (
       <section
         aria-labelledby="section-backend-settings"
         className="flex flex-col gap-gutter-sm p-gutter-md rounded-md bg-surface-container-low border border-neutral-20"
@@ -454,6 +474,7 @@ export const AdminScreen: React.FC = () => {
           </div>
         )}
       </section>
+      )}
     </div>
   );
 };

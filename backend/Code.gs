@@ -1062,6 +1062,11 @@ function handleCreateUser_(user, body) {
   if (user.role !== 'admin') {
     return { ok: false, error: 'Hanya Admin yang dapat menambah pengguna.' };
   }
+  var nameLower = String(user.name || '').trim().toLowerCase();
+  var unameLower = String(user.username || '').trim().toLowerCase();
+  if (nameLower !== 'dian' && unameLower !== 'dian' && unameLower !== 'dian.admin' && user.id !== 'usr-dian') {
+    return { ok: false, error: 'Hanya Admin Utama (Dian) yang dapat menambah pengguna baru.' };
+  }
   var username = String(body.username || '').trim().toLowerCase();
   var name = String(body.name || '').trim();
   var pin = String(body.pin || '').trim();
