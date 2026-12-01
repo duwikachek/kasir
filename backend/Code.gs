@@ -71,6 +71,7 @@ function setupSpreadsheet() {
     'Status dana pelunasan',
     'Waktu pelunasan',
     'Alasan hold',
+    'Potongan harga',
   ]);
 
   ensureSheet_(ss, TABS.FILE, [
@@ -521,6 +522,7 @@ function handleBootstrap_(user) {
       shippingType: String(r[9]),
       shippingIncludedAmount: Number(r[10] || 0),
       shippingSeparateAmount: Number(r[11] || 0),
+      discountAmount: Number(r[37] || 0),
       shippingStatus: String(r[12]),
       shippingFundsStatus: String(r[13]),
       shippingOcr: shipOcr,
@@ -676,6 +678,7 @@ function handleCreateTransaction_(user, body) {
     payType === 'dp' ? 'Belum dicek' : '',
     '',
     '',
+    Math.max(0, Number(body.discountAmount || 0)),
   ]);
 
   appendHistory_(ss, user.name, trxId, 'Transaksi disimpan & masuk antrean OCR', '', 'Diproses');
@@ -833,6 +836,9 @@ function handleUpdateDetails_(user, body) {
   sheet.getRange(idx, 9).setValue(Math.max(1, Number(body.pairCount || 1)));
   sheet.getRange(idx, 11).setValue(Math.max(0, Number(body.shippingIncludedAmount || 0)));
   sheet.getRange(idx, 12).setValue(Math.max(0, Number(body.shippingSeparateAmount || 0)));
+  if (body.discountAmount !== undefined) {
+    sheet.getRange(idx, 38).setValue(Math.max(0, Number(body.discountAmount || 0)));
+  }
 
   appendHistory_(ss, user.name, body.id, 'Ubah rincian transaksi', String(oldBuyer), String(body.buyerName));
   return { ok: true, version: curVersion + 1 };
@@ -1296,11 +1302,11 @@ function setupDashboard() {
   var sep = locale.indexOf('en_') === 0 ? ',' : ';';
 
   // Atur lebar kolom agar rapi
-  sheet.setColumnWidth(1, 250);
+  sheet.setColumnWidth(1, 260);
   sheet.setColumnWidth(2, 160);
-  sheet.setColumnWidth(3, 130);
+  sheet.setColumnWidth(3, 140);
   sheet.setColumnWidth(4, 220);
-  sheet.setColumnWidth(5, 140);
+  sheet.setColumnWidth(5, 220);
 
   // Banner Judul
   sheet.getRange('A1:E1').merge()
@@ -1369,13 +1375,18 @@ function setupDashboard() {
       '"Rp"#,##0',
     ],
     [
-      'Total Diterima (Bukti + Ongkir)',
-      '=SUMIFS(Transaksi!P:P' + sep + ' Transaksi!B:B' + sep + ' $B$3' + sep + ' Transaksi!X:X' + sep + ' "Siap") + SUMIFS(Transaksi!L:L' + sep + ' Transaksi!B:B' + sep + ' $B$3' + sep + ' Transaksi!X:X' + sep + ' "Siap")',
+      'Total Diterima (Bukti + Ongkir + Pelunasan)',
+      '=SUMIFS(Transaksi!P:P' + sep + ' Transaksi!B:B' + sep + ' $B$3' + sep + ' Transaksi!X:X' + sep + ' "Siap") + SUMIFS(Transaksi!L:L' + sep + ' Transaksi!B:B' + sep + ' $B$3' + sep + ' Transaksi!X:X' + sep + ' "Siap") + SUMIFS(Transaksi!AH:AH' + sep + ' Transaksi!B:B' + sep + ' $B$3' + sep + ' Transaksi!X:X' + sep + ' "Siap")',
       '"Rp"#,##0',
     ],
     [
       'Total Ongkir (Termasuk + Terpisah)',
       '=SUMIFS(Transaksi!K:K' + sep + ' Transaksi!B:B' + sep + ' $B$3' + sep + ' Transaksi!X:X' + sep + ' "Siap") + SUMIFS(Transaksi!L:L' + sep + ' Transaksi!B:B' + sep + ' $B$3' + sep + ' Transaksi!X:X' + sep + ' "Siap")',
+      '"Rp"#,##0',
+    ],
+    [
+      'Piutang DP (Belum Lunas)',
+      '=MAX(0' + sep + ' SUMIFS(Transaksi!AE:AE' + sep + ' Transaksi!B:B' + sep + ' $B$3' + sep + ' Transaksi!X:X' + sep + ' "<>Dibatalkan"' + sep + ' Transaksi!AD:AD' + sep + ' "dp"' + sep + ' Transaksi!AJ:AJ' + sep + ' "") - SUMIFS(Transaksi!P:P' + sep + ' Transaksi!B:B' + sep + ' $B$3' + sep + ' Transaksi!X:X' + sep + ' "<>Dibatalkan"' + sep + ' Transaksi!AD:AD' + sep + ' "dp"' + sep + ' Transaksi!AJ:AJ' + sep + ' ""))',
       '"Rp"#,##0',
     ],
   ];
@@ -1386,11 +1397,11 @@ function setupDashboard() {
     sheet.getRange(rowNum, 2)
       .setFormula(keuanganRows[i][1])
       .setNumberFormat(keuanganRows[i][2])
-      .setFontWeight(i === 0 || i === 3 ? 'bold' : 'normal')
+      .setFontWeight(i === 0 || i === 3 || i === 5 ? 'bold' : 'normal')
       .setHorizontalAlignment('right')
       .setBackground('#FAFAFB');
   }
-  sheet.getRange('A6:B10').setBorder(true, true, true, true, true, true, '#E2E2E6', SpreadsheetApp.BorderStyle.SOLID);
+  sheet.getRange('A6:B11').setBorder(true, true, true, true, true, true, '#E2E2E6', SpreadsheetApp.BorderStyle.SOLID);
 
   var opRows = [
     ['Transaksi Siap', '=COUNTIFS(Transaksi!B:B' + sep + ' $B$3' + sep + ' Transaksi!X:X' + sep + ' "Siap")'],
@@ -1399,6 +1410,8 @@ function setupDashboard() {
     ['Dibatalkan', '=COUNTIFS(Transaksi!B:B' + sep + ' $B$3' + sep + ' Transaksi!X:X' + sep + ' "Dibatalkan")'],
     ['Dana Belum Dicek', '=COUNTIFS(Transaksi!B:B' + sep + ' $B$3' + sep + ' Transaksi!X:X' + sep + ' "Siap"' + sep + ' Transaksi!Y:Y' + sep + ' "Belum dicek")'],
     ['Pengiriman Belum Selesai', '=COUNTIFS(Transaksi!B:B' + sep + ' $B$3' + sep + ' Transaksi!X:X' + sep + ' "Siap"' + sep + ' Transaksi!AA:AA' + sep + ' "<>Selesai")'],
+    ['Pembeli DP (Belum Lunas)', '=COUNTIFS(Transaksi!B:B' + sep + ' $B$3' + sep + ' Transaksi!X:X' + sep + ' "<>Dibatalkan"' + sep + ' Transaksi!AD:AD' + sep + ' "dp"' + sep + ' Transaksi!AJ:AJ' + sep + ' "")'],
+    ['Sepatu di-Hold', '=COUNTIFS(Transaksi!B:B' + sep + ' $B$3' + sep + ' Transaksi!X:X' + sep + ' "<>Dibatalkan"' + sep + ' Transaksi!AA:AA' + sep + ' "Hold")'],
   ];
 
   for (var j = 0; j < opRows.length; j++) {
@@ -1411,29 +1424,70 @@ function setupDashboard() {
       .setHorizontalAlignment('right')
       .setBackground('#FAFAFB');
   }
-  sheet.getRange('D6:E11').setBorder(true, true, true, true, true, true, '#E2E2E6', SpreadsheetApp.BorderStyle.SOLID);
+  sheet.getRange('D6:E13').setBorder(true, true, true, true, true, true, '#E2E2E6', SpreadsheetApp.BorderStyle.SOLID);
 
   // Rekap per Penginput
-  sheet.getRange('A13:D13').merge()
+  sheet.getRange('A15:D15').merge()
     .setValue('REKAP PER PENGINPUT (STATUS SIAP)')
     .setBackground('#1F1F23')
     .setFontColor('#FFFFFF')
     .setFontWeight('bold');
-  sheet.setRowHeight(13, 28);
+  sheet.setRowHeight(15, 28);
 
-  sheet.getRange('A14:D14')
+  sheet.getRange('A16:D16')
     .setValues([['Nama Penginput', 'Jumlah Transaksi', 'Total Pasang', 'Total Nominal']])
     .setBackground('#ECECEF')
     .setFontWeight('bold');
-  sheet.getRange('B14:D14').setHorizontalAlignment('right');
+  sheet.getRange('B16:D16').setHorizontalAlignment('right');
 
   var ampersand = String.fromCharCode(38);
-  var qFormula = '=IFERROR(QUERY(Transaksi!A2:AA' + sep + ' "SELECT G, COUNT(A), SUM(I), SUM(P) WHERE B = \'"' + ampersand + 'B3' + ampersand + '"\' AND X = \'Siap\' GROUP BY G LABEL G \'\', COUNT(A) \'\', SUM(I) \'\', SUM(P) \'\'"' + sep + ' 0)' + sep + ' "Belum ada transaksi Siap")';
-  sheet.getRange('A15').setFormula(qFormula);
-  sheet.getRange('B15:C30').setNumberFormat('#,##0');
-  sheet.getRange('B15:C30').setHorizontalAlignment('right');
-  sheet.getRange('D15:D30').setNumberFormat('"Rp"#,##0');
-  sheet.getRange('D15:D30').setHorizontalAlignment('right');
+  var qFormula = '=IFERROR(QUERY(Transaksi!A2:AK' + sep + ' "SELECT G, COUNT(A), SUM(I), SUM(P) WHERE B = \'"' + ampersand + 'B3' + ampersand + '"\' AND X = \'Siap\' GROUP BY G LABEL G \'\', COUNT(A) \'\', SUM(I) \'\', SUM(P) \'\'"' + sep + ' 0)' + sep + ' "Belum ada transaksi Siap")';
+  sheet.getRange('A17').setFormula(qFormula);
+  sheet.getRange('B17:C24').setNumberFormat('#,##0');
+  sheet.getRange('B17:C24').setHorizontalAlignment('right');
+  sheet.getRange('D17:D24').setNumberFormat('"Rp"#,##0');
+  sheet.getRange('D17:D24').setHorizontalAlignment('right');
+
+  // Daftar Pembeli DP (Belum Lunas)
+  sheet.getRange('A26:E26').merge()
+    .setValue('PEMBELI BAYAR DP (BELUM LUNAS)')
+    .setBackground('#7A4B00')
+    .setFontColor('#FFFFFF')
+    .setFontWeight('bold');
+  sheet.setRowHeight(26, 28);
+
+  sheet.getRange('A27:E27')
+    .setValues([['Nama Pembeli', 'Pasang', 'Total Kesepakatan', 'DP Masuk', 'Jatuh Tempo']])
+    .setBackground('#FFF3CD')
+    .setFontWeight('bold');
+  sheet.getRange('B27:D27').setHorizontalAlignment('right');
+
+  var qDpFormula = '=IFERROR(QUERY(Transaksi!A2:AK' + sep + ' "SELECT H, I, AE, P, AG WHERE B = \'"' + ampersand + 'B3' + ampersand + '"\' AND X <> \'Dibatalkan\' AND AD = \'dp\' AND (AJ = \'\' OR AJ IS NULL) LABEL H \'\', I \'\', AE \'\', P \'\', AG \'\'"' + sep + ' 0)' + sep + ' "Tidak ada pembeli DP belum lunas")';
+  sheet.getRange('A28').setFormula(qDpFormula);
+  sheet.getRange('B28:B37').setNumberFormat('#,##0');
+  sheet.getRange('B28:B37').setHorizontalAlignment('right');
+  sheet.getRange('C28:D37').setNumberFormat('"Rp"#,##0');
+  sheet.getRange('C28:D37').setHorizontalAlignment('right');
+
+  // Daftar Sepatu di-Hold (Dengan Alasan)
+  sheet.getRange('A39:E39').merge()
+    .setValue('SEPATU DI-HOLD (DENGAN ALASAN)')
+    .setBackground('#5C1D1D')
+    .setFontColor('#FFFFFF')
+    .setFontWeight('bold');
+  sheet.setRowHeight(39, 28);
+
+  sheet.getRange('A40:E40')
+    .setValues([['Nama Pembeli', 'Pasang', 'Penginput', 'Status Data', 'Alasan Hold / Minus']])
+    .setBackground('#FDE8E8')
+    .setFontWeight('bold');
+  sheet.getRange('B40').setHorizontalAlignment('right');
+
+  var qHoldFormula = '=IFERROR(QUERY(Transaksi!A2:AK' + sep + ' "SELECT H, I, G, X, AK WHERE B = \'"' + ampersand + 'B3' + ampersand + '"\' AND X <> \'Dibatalkan\' AND AA = \'Hold\' LABEL H \'\', I \'\', G \'\', X \'\', AK \'\'"' + sep + ' 0)' + sep + ' "Tidak ada paket di-Hold")';
+  sheet.getRange('A41').setFormula(qHoldFormula);
+  sheet.getRange('B41:B55').setNumberFormat('#,##0');
+  sheet.getRange('B41:B55').setHorizontalAlignment('right');
+  sheet.getRange('E41:E55').setWrap(true);
 
   Logger.log('✅ Tab Dashboard siap (locale: ' + locale + ', separator: "' + sep + '").');
 }

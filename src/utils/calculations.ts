@@ -62,19 +62,19 @@ export function calculateReportSummary(
   >();
 
   for (const t of ready) {
-    const nominal = t.ocr.nominal ?? t.dpAmount ?? 0;
-    const settlementPaid = t.settlementProof ? t.settlementAmount ?? 0 : 0;
-    totalPairs += t.pairCount;
+    const nominal = Number(t.ocr.nominal ?? t.dpAmount ?? 0) || 0;
+    const settlementPaid = t.settlementProof ? Number(t.settlementAmount ?? 0) || 0 : 0;
+    totalPairs += Number(t.pairCount || 0) || 0;
     totalPaymentProof += nominal + settlementPaid;
-    totalDiscount += t.discountAmount;
+    totalDiscount += Number(t.discountAmount || 0) || 0;
 
     if (t.shippingType === 'termasuk') {
-      totalIncludedShipping += t.shippingIncludedAmount;
+      totalIncludedShipping += Number(t.shippingIncludedAmount || 0) || 0;
     } else if (
       t.shippingType === 'terpisah' &&
       t.shippingStatus === 'Lengkap'
     ) {
-      totalSeparateShipping += t.shippingSeparateAmount;
+      totalSeparateShipping += Number(t.shippingSeparateAmount || 0) || 0;
     }
 
     const existing = operatorMap.get(t.operatorId);
