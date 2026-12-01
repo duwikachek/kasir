@@ -139,7 +139,8 @@ interface AppStoreValue {
   updateFulfillmentStage: (
     id: string,
     stage: FulfillmentStage,
-    trackingNumber?: string
+    trackingNumber?: string,
+    holdReason?: string
   ) => Promise<void>;
   closeSessionAndSaveReport: () => Promise<{ ok: boolean; error?: string; shareUrl?: string }>;
   openNewSession: () => Promise<{ ok: boolean; error?: string }>;
@@ -1212,7 +1213,8 @@ export const AppStoreProvider: React.FC<{ children: React.ReactNode }> = ({ chil
   );
 
   const updateFulfillmentStage = useCallback(
-    async (id: string, stage: FulfillmentStage, trackingNumber?: string) => {
+    async (id: string, stage: FulfillmentStage, trackingNumber?: string, holdReason?: string) => {
+      const cleanHoldReason = stage === 'Hold' ? holdReason?.trim() || undefined : undefined;
       if (isLiveBackend && authToken) {
         try {
           setIsSyncing(true);
@@ -1222,6 +1224,7 @@ export const AppStoreProvider: React.FC<{ children: React.ReactNode }> = ({ chil
             id,
             stage,
             trackingNumber,
+            holdReason: cleanHoldReason ?? '',
           });
           setIsSyncing(false);
           if (!res.ok) {
@@ -1246,13 +1249,16 @@ export const AppStoreProvider: React.FC<{ children: React.ReactNode }> = ({ chil
                 version: t.version + 1,
                 fulfillmentStage: stage,
                 trackingNumber: trackingNumber !== undefined ? trackingNumber : t.trackingNumber,
+                holdReason: cleanHoldReason,
                 history: [
                   ...t.history,
                   {
                     id: `hist-${Date.now()}`,
                     timestamp: nowIso,
                     userName: user.name,
-                    action: `Ubah tahap pengiriman → ${stage}`,
+                    action: cleanHoldReason
+                      ? `Ubah tahap pengiriman → ${stage} (Alasan: ${cleanHoldReason})`
+                      : `Ubah tahap pengiriman → ${stage}`,
                     oldValue: t.fulfillmentStage,
                     newValue: stage,
                   },
@@ -1261,7 +1267,12 @@ export const AppStoreProvider: React.FC<{ children: React.ReactNode }> = ({ chil
             : t
         )
       );
-      pushToast('info', `Status pengiriman diubah ke ${stage}.`);
+      pushToast(
+        'info',
+        cleanHoldReason
+          ? `Pengiriman di-Hold: ${cleanHoldReason}`
+          : `Status pengiriman diubah ke ${stage}.`
+      );
     },
     [accounts, authToken, currentUser, gasUrl, isLiveBackend, pushToast]
   );

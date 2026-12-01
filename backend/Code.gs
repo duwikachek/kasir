@@ -70,6 +70,7 @@ function setupSpreadsheet() {
     'Nominal pelunasan',
     'Status dana pelunasan',
     'Waktu pelunasan',
+    'Alasan hold',
   ]);
 
   ensureSheet_(ss, TABS.FILE, [
@@ -540,6 +541,7 @@ function handleBootstrap_(user) {
       flagReason: r[25] ? String(r[25]) : undefined,
       fulfillmentStage: String(r[26] || 'Hold'),
       trackingNumber: r[27] ? String(r[27]) : undefined,
+      holdReason: r[36] ? String(r[36]) : undefined,
       paymentType: payType,
       agreedTotalAmount: r[30] !== '' && r[30] !== undefined ? Number(r[30]) : undefined,
       dpAmount: r[31] !== '' && r[31] !== undefined ? Number(r[31]) : undefined,
@@ -672,6 +674,7 @@ function handleCreateTransaction_(user, body) {
     dueDate,
     '',
     payType === 'dp' ? 'Belum dicek' : '',
+    '',
     '',
   ]);
 
@@ -932,15 +935,21 @@ function handleUpdateFulfillment_(user, body) {
 
   var curVersion = Number(sheet.getRange(idx, 5).getValue() || 1);
   var oldStage = sheet.getRange(idx, 27).getValue();
+  var nextStage = String(body.stage);
+  var holdReason = nextStage === 'Hold' ? String(body.holdReason || '').trim() : '';
 
   sheet.getRange(idx, 4).setValue(nowWibIso_());
   sheet.getRange(idx, 5).setValue(curVersion + 1);
-  sheet.getRange(idx, 27).setValue(String(body.stage));
+  sheet.getRange(idx, 27).setValue(nextStage);
   if (body.trackingNumber !== undefined) {
     sheet.getRange(idx, 28).setValue(String(body.trackingNumber));
   }
+  sheet.getRange(idx, 37).setValue(holdReason);
 
-  appendHistory_(ss, user.name, body.id, 'Ubah tahap pengiriman', String(oldStage), String(body.stage));
+  var histAction = holdReason
+    ? 'Ubah tahap pengiriman (' + holdReason + ')'
+    : 'Ubah tahap pengiriman';
+  appendHistory_(ss, user.name, body.id, histAction, String(oldStage), nextStage);
   return { ok: true, version: curVersion + 1 };
 }
 

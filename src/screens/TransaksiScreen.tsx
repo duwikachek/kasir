@@ -327,6 +327,10 @@ export const TransaksiScreen: React.FC = () => {
                             : 'DP Lunas · Cek dana'}
                         </Badge>
                       )}
+
+                      {!isCancelled && t.fulfillmentStage === 'Hold' && t.holdReason && (
+                        <Badge variant="warning">Hold · {t.holdReason}</Badge>
+                      )}
                     </div>
                   </div>
                 </header>

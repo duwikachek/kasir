@@ -7,12 +7,22 @@ import { formatRupiah, formatTimeWIB } from '../utils/format';
 
 const STAGES: FulfillmentStage[] = ['Kemas', 'Kirim', 'Hold', 'Selesai'];
 
+const MINUS_PRESETS = [
+  'Minus fisik / cacat saat cek packing',
+  'Ukuran / model tidak sesuai',
+  'Barang belum ditemukan di rak',
+  'Menunggu konfirmasi pembeli',
+];
+
 export const PengirimanScreen: React.FC = () => {
   const { transactions, updateFulfillmentStage } = useAppStore();
   const [activeStage, setActiveStage] = useState<FulfillmentStage>('Kemas');
   const [search, setSearch] = useState('');
   const [resiModalTrx, setResiModalTrx] = useState<Transaction | null>(null);
   const [resiInput, setResiInput] = useState('');
+  const [holdModalTrx, setHoldModalTrx] = useState<Transaction | null>(null);
+  const [holdReasonInput, setHoldReasonInput] = useState('');
+  const [holdError, setHoldError] = useState<string | null>(null);
 
   const activeTransactions = useMemo(
     () => transactions.filter((t) => t.dataStatus !== 'Dibatalkan'),
@@ -54,6 +64,25 @@ export const PengirimanScreen: React.FC = () => {
     updateFulfillmentStage(resiModalTrx.id, 'Kirim', resiInput.trim() || undefined);
     setResiModalTrx(null);
     setResiInput('');
+  };
+
+  const openHoldModal = (t: Transaction) => {
+    setHoldModalTrx(t);
+    setHoldReasonInput(t.holdReason ?? '');
+    setHoldError(null);
+  };
+
+  const handleConfirmHold = () => {
+    if (!holdModalTrx) return;
+    const reason = holdReasonInput.trim();
+    if (!reason) {
+      setHoldError('Tuliskan alasan minus / hold terlebih dahulu.');
+      return;
+    }
+    void updateFulfillmentStage(holdModalTrx.id, 'Hold', undefined, reason);
+    setHoldModalTrx(null);
+    setHoldReasonInput('');
+    setHoldError(null);
   };
 
   return (
@@ -216,11 +245,23 @@ export const PengirimanScreen: React.FC = () => {
                       {activeStage === 'Kirim' && <Badge variant="warning">Dalam pengiriman</Badge>}
                       {activeStage === 'Hold' && (
                         <Badge variant="warning">
-                          {isUnpaidDp ? 'Hold · Belum lunas DP' : 'Hold'}
+                          {isUnpaidDp
+                            ? 'Hold · Belum lunas DP'
+                            : t.holdReason
+                            ? 'Hold · Ada Minus'
+                            : 'Hold'}
                         </Badge>
                       )}
                       {activeStage === 'Selesai' && <Badge variant="success">Selesai</Badge>}
                     </div>
+
+                    {activeStage === 'Hold' && t.holdReason && (
+                      <div className="mt-gutter-xs px-gutter-sm py-gutter-xs rounded-DEFAULT bg-warning/10 border border-warning/30">
+                        <p className="font-label text-label-sm text-warning">
+                          Alasan Hold / Minus: {t.holdReason}
+                        </p>
+                      </div>
+                    )}
                   </div>
                 </header>
 
@@ -229,10 +270,10 @@ export const PengirimanScreen: React.FC = () => {
                     {activeStage !== 'Hold' && (
                       <button
                         type="button"
-                        onClick={() => updateFulfillmentStage(t.id, 'Hold')}
-                        className="inline-flex items-center justify-center px-gutter-md py-gutter-sm rounded-DEFAULT bg-surface-container-high text-on-surface border border-neutral-20 font-label text-label-md hover:bg-surface-container-highest transition-colors duration-state-change"
+                        onClick={() => openHoldModal(t)}
+                        className="inline-flex items-center justify-center px-gutter-md py-gutter-sm rounded-DEFAULT bg-surface-container-high text-warning border border-warning/40 font-label text-label-md hover:bg-warning/10 transition-colors duration-state-change"
                       >
-                        Hold
+                        Hold / Minus
                       </button>
                     )}
 
@@ -316,6 +357,89 @@ export const PengirimanScreen: React.FC = () => {
                 className="py-gutter-sm rounded-DEFAULT bg-primary-container text-on-primary-container font-label text-label-md"
               >
                 Konfirmasi Kirim
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Hold / Minus Modal */}
+      {holdModalTrx && (
+        <div
+          role="dialog"
+          aria-modal="true"
+          aria-label="Hold pengiriman karena minus"
+          className="fixed inset-0 z-50 bg-scrim/85 flex items-end sm:items-center justify-center p-gutter-md"
+          onClick={() => setHoldModalTrx(null)}
+        >
+          <div
+            className="max-w-md w-full rounded-lg bg-surface-container-low border border-neutral-20 p-gutter-lg flex flex-col gap-gutter-md"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <h2 className="font-headline text-headline-md text-on-surface">
+              Hold / Ada Minus · {holdModalTrx.buyerName}
+            </h2>
+            <p className="font-body text-body-md text-neutral-70">
+              Pilih atau tuliskan alasan minus saat pengecekan packing agar paket ditahan di
+              status Hold.
+            </p>
+
+            <div className="flex flex-wrap gap-gutter-xs">
+              {MINUS_PRESETS.map((preset) => (
+                <button
+                  key={preset}
+                  type="button"
+                  onClick={() => {
+                    setHoldReasonInput(preset);
+                    setHoldError(null);
+                  }}
+                  className={`px-gutter-sm py-gutter-xs rounded-full border font-label text-label-sm transition-colors ${
+                    holdReasonInput === preset
+                      ? 'bg-warning/20 border-warning text-warning'
+                      : 'bg-surface-container-lowest border-neutral-20 text-neutral-80 hover:border-outline'
+                  }`}
+                >
+                  {preset}
+                </button>
+              ))}
+            </div>
+
+            <label className="flex flex-col gap-gutter-xs">
+              <span className="font-label text-label-md text-on-surface">
+                Catatan alasan minus <span className="text-error">*</span>
+              </span>
+              <textarea
+                rows={3}
+                placeholder="Contoh: Sol kiri sedikit menganga, menunggu konfirmasi pembeli"
+                value={holdReasonInput}
+                onChange={(e) => {
+                  setHoldReasonInput(e.target.value);
+                  setHoldError(null);
+                }}
+                className="w-full px-gutter-md py-gutter-sm rounded-md bg-surface-container-lowest border border-neutral-20 text-on-surface font-body text-body-md placeholder:text-neutral-50 focus:border-primary-container focus:outline-none"
+              />
+            </label>
+
+            {holdError && (
+              <p role="alert" className="font-label text-label-sm text-error">
+                {holdError}
+              </p>
+            )}
+
+            <div className="grid grid-cols-2 gap-gutter-sm">
+              <button
+                type="button"
+                onClick={() => setHoldModalTrx(null)}
+                className="py-gutter-sm rounded-DEFAULT bg-surface-container-high text-on-surface font-label text-label-md"
+              >
+                Batal
+              </button>
+              <button
+                type="button"
+                onClick={handleConfirmHold}
+                className="py-gutter-sm rounded-DEFAULT bg-warning-container text-on-warning-container font-label text-label-md"
+              >
+                Simpan Hold
               </button>
             </div>
           </div>

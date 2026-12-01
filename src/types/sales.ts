@@ -81,6 +81,7 @@ export interface Transaction {
   flagReason?: string;
   fulfillmentStage: FulfillmentStage;
   trackingNumber?: string;
+  holdReason?: string;
   paymentType?: PaymentType;
   agreedTotalAmount?: number;
   dpAmount?: number;
