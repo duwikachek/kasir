@@ -6,6 +6,7 @@ import { FulfillmentStage, Transaction } from '../types/sales';
 import { formatRupiah, formatTimeWIB } from '../utils/format';
 
 const STAGES: FulfillmentStage[] = ['Kemas', 'Kirim', 'Hold', 'Selesai'];
+const COURIERS = ['LION', 'JNE', 'JNT'] as const;
 
 const MINUS_PRESETS = [
   'Minus fisik / cacat saat cek packing',
@@ -145,7 +146,7 @@ export const PengirimanScreen: React.FC = () => {
             type="search"
             value={search}
             onChange={(e) => setSearch(e.target.value)}
-            placeholder="Cari nama pembeli atau nomor resi"
+            placeholder="Cari nama pembeli atau ekspedisi"
             className="w-full pl-10 pr-gutter-lg py-gutter-md rounded-md bg-surface-container-lowest border border-neutral-20 text-on-surface font-body text-body-md placeholder:text-neutral-50 focus:border-primary-container focus:ring-1 focus:ring-primary-container focus:outline-none transition-colors duration-state-change"
           />
         </div>
@@ -220,7 +221,7 @@ export const PengirimanScreen: React.FC = () => {
 
                     {t.trackingNumber ? (
                       <p className="font-mono text-mono-sm text-neutral-70">
-                        Resi: {t.trackingNumber}
+                        Ekspedisi: {t.trackingNumber}
                       </p>
                     ) : (
                       <p
@@ -315,12 +316,12 @@ export const PengirimanScreen: React.FC = () => {
         )}
       </div>
 
-      {/* Resi Input Modal */}
+      {/* Ekspedisi Input Modal */}
       {resiModalTrx && (
         <div
           role="dialog"
           aria-modal="true"
-          aria-label="Masukkan nomor resi"
+          aria-label="Pilih ekspedisi pengiriman"
           className="fixed inset-0 z-50 bg-scrim/85 flex items-end sm:items-center justify-center p-gutter-md"
           onClick={() => setResiModalTrx(null)}
         >
@@ -331,18 +332,30 @@ export const PengirimanScreen: React.FC = () => {
             <h2 className="font-headline text-headline-md text-on-surface">
               Kirim pesanan · {resiModalTrx.buyerName}
             </h2>
-            <label className="flex flex-col gap-gutter-xs">
+            <div className="flex flex-col gap-gutter-xs">
               <span className="font-label text-label-md text-on-surface">
-                Nomor resi (opsional)
+                Pilih ekspedisi (opsional)
               </span>
-              <input
-                type="text"
-                placeholder="Contoh: JNE-88291044"
-                value={resiInput}
-                onChange={(e) => setResiInput(e.target.value)}
-                className="w-full px-gutter-md py-gutter-sm rounded-md bg-surface-container-lowest border border-neutral-20 text-on-surface font-mono"
-              />
-            </label>
+              <div className="grid grid-cols-3 gap-gutter-sm">
+                {COURIERS.map((courier) => {
+                  const selected = resiInput === courier;
+                  return (
+                    <button
+                      key={courier}
+                      type="button"
+                      onClick={() => setResiInput((prev) => (prev === courier ? '' : courier))}
+                      className={`py-gutter-md px-gutter-sm rounded-md border font-label text-label-md text-center transition-colors duration-state-change ${
+                        selected
+                          ? 'bg-primary-container text-on-primary-container border-primary-container'
+                          : 'bg-surface-container-lowest text-on-surface border-neutral-20 hover:border-outline'
+                      }`}
+                    >
+                      {courier}
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
             <div className="grid grid-cols-2 gap-gutter-sm">
               <button
                 type="button"
