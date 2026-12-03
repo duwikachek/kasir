@@ -2,6 +2,7 @@ import React, { useEffect, useState } from 'react';
 import { AppImage } from '../components/AppImage';
 import { Badge } from '../components/Badge';
 import { useAppStore } from '../context/AppStore';
+import { useModalBackHandler } from '../hooks/useModalBackHandler';
 import { formatTimeWIB } from '../utils/format';
 
 export const PerluDicekScreen: React.FC = () => {
@@ -16,6 +17,8 @@ export const PerluDicekScreen: React.FC = () => {
   const [selectedIndex, setSelectedIndex] = useState(0);
   const [zoomOpen, setZoomOpen] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
+
+  useModalBackHandler(zoomOpen, () => setZoomOpen(false));
 
   const safeIndex = Math.min(selectedIndex, Math.max(0, queue.length - 1));
   const current = queue[safeIndex];

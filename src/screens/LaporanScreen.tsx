@@ -2,6 +2,7 @@ import React, { useMemo, useState } from 'react';
 import { AppImage } from '../components/AppImage';
 import { Badge } from '../components/Badge';
 import { useAppStore } from '../context/AppStore';
+import { useModalBackHandler } from '../hooks/useModalBackHandler';
 import { Transaction } from '../types/sales';
 import {
   formatDateTimeWIB,
@@ -15,6 +16,8 @@ export const LaporanScreen: React.FC = () => {
   const { currentUser, session, sessions, transactions, summary, setRoute, pushToast } = useAppStore();
   const [selectedDate, setSelectedDate] = useState<'semua' | string>('semua');
   const [previewTrx, setPreviewTrx] = useState<Transaction | null>(null);
+
+  useModalBackHandler(Boolean(previewTrx), () => setPreviewTrx(null));
 
   const readyTransactions = useMemo(
     () =>

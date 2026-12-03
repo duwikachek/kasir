@@ -2,6 +2,7 @@ import React, { useMemo, useState } from 'react';
 import { AppImage } from '../components/AppImage';
 import { Badge } from '../components/Badge';
 import { useAppStore } from '../context/AppStore';
+import { useModalBackHandler } from '../hooks/useModalBackHandler';
 import { ImageAttachment, Transaction } from '../types/sales';
 import { computeFileFingerprint } from '../utils/calculations';
 import {
@@ -49,6 +50,13 @@ export const TransaksiScreen: React.FC = () => {
   // DP settlement modal state
   const [settleAmount, setSettleAmount] = useState('');
   const [settleProof, setSettleProof] = useState<ImageAttachment | null>(null);
+
+  useModalBackHandler(Boolean(detailTrx || editTrx || ongkirTrx || dpTrx), () => {
+    setDetailTrx(null);
+    setEditTrx(null);
+    setOngkirTrx(null);
+    setDpTrx(null);
+  });
 
   const isAdmin = currentUser?.role === 'admin';
   const isAtasan = currentUser?.role === 'atasan';

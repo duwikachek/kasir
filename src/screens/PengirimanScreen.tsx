@@ -2,6 +2,7 @@ import React, { useMemo, useState } from 'react';
 import { AppImage } from '../components/AppImage';
 import { Badge } from '../components/Badge';
 import { useAppStore } from '../context/AppStore';
+import { useModalBackHandler } from '../hooks/useModalBackHandler';
 import { FulfillmentStage, Transaction } from '../types/sales';
 import { formatDateTimeWIB, formatRupiah, formatSessionLabel } from '../utils/format';
 
@@ -24,6 +25,11 @@ export const PengirimanScreen: React.FC = () => {
   const [holdModalTrx, setHoldModalTrx] = useState<Transaction | null>(null);
   const [holdReasonInput, setHoldReasonInput] = useState('');
   const [holdError, setHoldError] = useState<string | null>(null);
+
+  useModalBackHandler(Boolean(resiModalTrx || holdModalTrx), () => {
+    setResiModalTrx(null);
+    setHoldModalTrx(null);
+  });
 
   const activeTransactions = useMemo(
     () => transactions.filter((t) => t.dataStatus !== 'Dibatalkan'),
