@@ -3,7 +3,12 @@ import { AppImage } from '../components/AppImage';
 import { Badge } from '../components/Badge';
 import { useAppStore } from '../context/AppStore';
 import { Transaction } from '../types/sales';
-import { formatIndonesianDate, formatRupiah, formatShortRupiah } from '../utils/format';
+import {
+  formatDateTimeWIB,
+  formatIndonesianDate,
+  formatRupiah,
+  formatShortRupiah,
+} from '../utils/format';
 
 export const LaporanScreen: React.FC = () => {
   const { currentUser, session, transactions, summary, setRoute, pushToast } = useAppStore();
@@ -229,7 +234,7 @@ export const LaporanScreen: React.FC = () => {
                     )}
                   </div>
                   <span className="font-label text-label-sm text-neutral-70">
-                    {t.pairCount} pasang · {ongkirLabel}
+                    {t.pairCount} pasang · {ongkirLabel} · {formatDateTimeWIB(t.createdAt)}
                   </span>
                 </div>
                 <div className="flex flex-col items-end gap-gutter-xs shrink-0">

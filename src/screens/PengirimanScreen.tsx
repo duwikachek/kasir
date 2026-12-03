@@ -3,7 +3,7 @@ import { AppImage } from '../components/AppImage';
 import { Badge } from '../components/Badge';
 import { useAppStore } from '../context/AppStore';
 import { FulfillmentStage, Transaction } from '../types/sales';
-import { formatRupiah, formatTimeWIB } from '../utils/format';
+import { formatDateTimeWIB, formatRupiah } from '../utils/format';
 
 const STAGES: FulfillmentStage[] = ['Kemas', 'Kirim', 'Hold', 'Selesai'];
 const COURIERS = ['LION', 'JNE', 'JNT'] as const;
@@ -221,7 +221,7 @@ export const PengirimanScreen: React.FC = () => {
 
                     {t.trackingNumber ? (
                       <p className="font-mono text-mono-sm text-neutral-70">
-                        Ekspedisi: {t.trackingNumber}
+                        Ekspedisi: {t.trackingNumber} · {formatDateTimeWIB(t.createdAt)}
                       </p>
                     ) : (
                       <p
@@ -231,7 +231,7 @@ export const PengirimanScreen: React.FC = () => {
                             : 'text-neutral-70'
                         }`}
                       >
-                        {ongkirSummary} · {formatTimeWIB(t.createdAt)}
+                        {ongkirSummary} · {formatDateTimeWIB(t.createdAt)}
                       </p>
                     )}
 

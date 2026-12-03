@@ -4,7 +4,7 @@ import { Badge } from '../components/Badge';
 import { useAppStore } from '../context/AppStore';
 import { ImageAttachment, Transaction } from '../types/sales';
 import { computeFileFingerprint } from '../utils/calculations';
-import { formatDateTimeShort, formatRupiah, formatTimeWIB } from '../utils/format';
+import { formatDateTimeShort, formatDateTimeWIB, formatRupiah } from '../utils/format';
 import { compressImageForUpload } from '../utils/imageCompress';
 
 type FilterTab = 'semua' | 'siap' | 'dicek' | 'dp' | 'batal';
@@ -280,7 +280,7 @@ export const TransaksiScreen: React.FC = () => {
 
                     <p className="font-label text-label-sm text-neutral-70">
                       {t.pairCount} pasang · {t.ocr.sourceBank || 'OCR'} ·{' '}
-                      {formatTimeWIB(t.createdAt)} · {t.operatorName}
+                      {formatDateTimeWIB(t.createdAt)} · {t.operatorName}
                     </p>
 
                     <div className="flex flex-wrap items-center gap-gutter-xs pt-gutter-xs">
