@@ -77,6 +77,9 @@ interface AppStoreValue {
   currentUser: UserAccount | null;
   accounts: UserAccount[];
   session: SalesSession;
+  sessions: SalesSession[];
+  viewSessionId: string;
+  selectViewSession: (sessionId: string) => Promise<void>;
   transactions: Transaction[];
   summary: ReportSummary;
   route: AppRoute;
@@ -225,6 +228,17 @@ export const AppStoreProvider: React.FC<{ children: React.ReactNode }> = ({ chil
       ? initialLiveCache.session
       : initial.session
   );
+  const [sessions, setSessions] = useState<SalesSession[]>(() => [
+    getSavedGasUrl() && getSavedAuthToken() && initialLiveCache?.session
+      ? initialLiveCache.session
+      : initial.session,
+  ]);
+  const [viewSessionId, setViewSessionId] = useState<string>(() =>
+    getSavedGasUrl() && getSavedAuthToken() && initialLiveCache?.session
+      ? initialLiveCache.session.id
+      : initial.session.id
+  );
+  const viewSessionIdRef = useRef<string>(viewSessionId);
   const [transactions, setTransactions] = useState<Transaction[]>(initial.transactions);
   const [route, setRoute] = useState<AppRoute>('input');
   const [toasts, setToasts] = useState<ToastMessage[]>([]);
@@ -305,39 +319,70 @@ export const AppStoreProvider: React.FC<{ children: React.ReactNode }> = ({ chil
     [pushToast]
   );
 
-  const refreshFromBackend = useCallback(async () => {
-    if (!gasUrl || !authToken) return;
-    if (typeof navigator !== 'undefined' && !navigator.onLine) {
-      return;
-    }
-    setIsSyncing(true);
-    try {
-      const res = await bootstrapGasBackend(gasUrl, authToken);
-      setIsSyncing(false);
-      if (!res.ok) {
-        if (res.code === 'UNAUTHORIZED') {
-          setSavedAuthToken(null);
-          setAuthToken(null);
-          setLiveUser(null);
-          saveLiveCache(null);
-        }
-        pushToast('error', res.error ?? 'Gagal menyinkronkan data.');
+  const refreshFromBackend = useCallback(
+    async (overrideSessionId?: string) => {
+      if (!gasUrl || !authToken) return;
+      if (typeof navigator !== 'undefined' && !navigator.onLine) {
         return;
       }
-      if (res.user) setLiveUser(res.user);
-      if (res.session) setSession(res.session);
-      if (res.transactions) {
-        const queued = await getAllOfflineQueue();
-        const queuedTrx = queued.map((q) => q.localTransaction);
-        const serverClientIds = new Set(res.transactions.map((t) => t.id));
-        const pendingOnly = queuedTrx.filter((q) => !serverClientIds.has(q.id));
-        setTransactions([...pendingOnly, ...res.transactions]);
-        setOfflineQueueCount(queued.length);
+      const targetSessionId = overrideSessionId ?? viewSessionIdRef.current;
+      setIsSyncing(true);
+      try {
+        const res = await bootstrapGasBackend(gasUrl, authToken, targetSessionId);
+        setIsSyncing(false);
+        if (!res.ok) {
+          if (res.code === 'UNAUTHORIZED') {
+            setSavedAuthToken(null);
+            setAuthToken(null);
+            setLiveUser(null);
+            saveLiveCache(null);
+          }
+          pushToast('error', res.error ?? 'Gagal menyinkronkan data.');
+          return;
+        }
+        if (res.user) setLiveUser(res.user);
+        if (res.session) {
+          setSession(res.session);
+          if (!overrideSessionId && viewSessionIdRef.current !== 'ALL') {
+            const existsInList = res.sessions?.some((s) => s.id === viewSessionIdRef.current);
+            if (!existsInList) {
+              viewSessionIdRef.current = res.session.id;
+              setViewSessionId(res.session.id);
+            }
+          }
+        }
+        if (res.sessions && res.sessions.length > 0) {
+          setSessions(res.sessions);
+        }
+        if (res.transactions) {
+          const queued = await getAllOfflineQueue();
+          const queuedTrx = queued.map((q) => q.localTransaction);
+          const serverClientIds = new Set(res.transactions.map((t) => t.id));
+          const pendingOnly = queuedTrx.filter(
+            (q) =>
+              !serverClientIds.has(q.id) &&
+              (targetSessionId === 'ALL' || q.sessionId === targetSessionId)
+          );
+          setTransactions([...pendingOnly, ...res.transactions]);
+          setOfflineQueueCount(queued.length);
+        }
+      } catch {
+        setIsSyncing(false);
       }
-    } catch {
-      setIsSyncing(false);
-    }
-  }, [authToken, gasUrl, pushToast]);
+    },
+    [authToken, gasUrl, pushToast]
+  );
+
+  const selectViewSession = useCallback(
+    async (targetSessionId: string) => {
+      viewSessionIdRef.current = targetSessionId;
+      setViewSessionId(targetSessionId);
+      if (isLiveBackend && authToken) {
+        await refreshFromBackend(targetSessionId);
+      }
+    },
+    [authToken, isLiveBackend, refreshFromBackend]
+  );
 
   // Auto-bootstrap on reload if token exists in live mode
   useEffect(() => {
@@ -379,7 +424,14 @@ export const AppStoreProvider: React.FC<{ children: React.ReactNode }> = ({ chil
         const boot = await bootstrapGasBackend(gasUrl, res.token);
         setIsSyncing(false);
         if (boot.ok) {
-          if (boot.session) setSession(boot.session);
+          if (boot.session) {
+            setSession(boot.session);
+            viewSessionIdRef.current = boot.session.id;
+            setViewSessionId(boot.session.id);
+          }
+          if (boot.sessions && boot.sessions.length > 0) {
+            setSessions(boot.sessions);
+          }
           if (boot.transactions) setTransactions(boot.transactions);
         }
         setRoute(res.user.role === 'atasan' ? 'laporan' : 'input');
@@ -1277,9 +1329,14 @@ export const AppStoreProvider: React.FC<{ children: React.ReactNode }> = ({ chil
     [accounts, authToken, currentUser, gasUrl, isLiveBackend, pushToast]
   );
 
+  const visibleTransactions = useMemo(() => {
+    if (isLiveBackend || viewSessionId === 'ALL') return transactions;
+    return transactions.filter((t) => t.sessionId === viewSessionId);
+  }, [isLiveBackend, transactions, viewSessionId]);
+
   const summary = useMemo(
-    () => calculateReportSummary(transactions, accounts),
-    [transactions, accounts]
+    () => calculateReportSummary(visibleTransactions, accounts),
+    [visibleTransactions, accounts]
   );
 
   const closeSessionAndSaveReport = useCallback(async (): Promise<{
@@ -1396,14 +1453,20 @@ export const AppStoreProvider: React.FC<{ children: React.ReactNode }> = ({ chil
     }
 
     // Demo mode: buka sesi baru lokal
-    setSession({
+    const newSess: SalesSession = {
       id: `sesi-${nextNumber}`,
       number: nextNumber,
       openedAt: nowIso,
       status: 'Aktif',
       reportVersions: [],
-    });
-    setTransactions([]);
+    };
+    setSession(newSess);
+    setSessions((prev) => [
+      newSess,
+      ...prev.map((s) => ({ ...s, status: 'Ditutup' as const })),
+    ]);
+    viewSessionIdRef.current = newSess.id;
+    setViewSessionId(newSess.id);
     pushToast('success', `Sesi #${nextNumber} dibuka. Siap mencatat penjualan baru!`);
     setRoute('input');
     return { ok: true };
@@ -1744,15 +1807,18 @@ export const AppStoreProvider: React.FC<{ children: React.ReactNode }> = ({ chil
   }, [authToken, isLiveBackend, isOnline, offlineQueueCount, syncOfflineQueue]);
 
   const ocrActiveCount = useMemo(
-    () => transactions.filter((t) => t.dataStatus === 'Diproses').length,
-    [transactions]
+    () => visibleTransactions.filter((t) => t.dataStatus === 'Diproses').length,
+    [visibleTransactions]
   );
 
   const value: AppStoreValue = {
     currentUser,
     accounts,
     session,
-    transactions,
+    sessions,
+    viewSessionId,
+    selectViewSession,
+    transactions: visibleTransactions,
     summary,
     route,
     setRoute,

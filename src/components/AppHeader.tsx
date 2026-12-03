@@ -1,5 +1,6 @@
 import React from 'react';
 import { useAppStore } from '../context/AppStore';
+import { formatIndonesianDate } from '../utils/format';
 
 const ROLE_LABEL: Record<string, string> = {
   admin: 'Admin',
@@ -11,6 +12,9 @@ export const AppHeader: React.FC = () => {
   const {
     currentUser,
     session,
+    sessions,
+    viewSessionId,
+    selectViewSession,
     route,
     setRoute,
     ocrActiveCount,
@@ -165,6 +169,35 @@ export const AppHeader: React.FC = () => {
           </button>
         </div>
       </div>
+
+      {route !== 'input' && route !== 'admin' && route !== 'tutup-penjualan' && (
+        <div className="flex items-center justify-between gap-gutter-sm mt-gutter-sm pt-gutter-sm border-t border-neutral-20">
+          <label
+            htmlFor="session-view-select"
+            className="flex items-center gap-gutter-xs font-label text-label-sm text-neutral-70 shrink-0"
+          >
+            <span className="material-symbols-outlined text-body-md text-primary" aria-hidden="true">
+              history
+            </span>
+            <span>Tampilkan:</span>
+          </label>
+          <select
+            id="session-view-select"
+            value={viewSessionId}
+            disabled={isSyncing}
+            onChange={(e) => void selectViewSession(e.target.value)}
+            className="flex-1 min-w-0 px-gutter-sm py-gutter-xs rounded-DEFAULT bg-surface-container border border-neutral-20 text-on-surface font-label text-label-sm focus:border-primary-container focus:outline-none disabled:opacity-60"
+          >
+            <option value="ALL">Semua Sesi Tersimpan (Gabungan)</option>
+            {sessions.map((s) => (
+              <option key={s.id} value={s.id}>
+                Sesi #{s.number} · {s.status}
+                {s.openedAt ? ` (${formatIndonesianDate(s.openedAt)})` : ''}
+              </option>
+            ))}
+          </select>
+        </div>
+      )}
     </header>
   );
 };

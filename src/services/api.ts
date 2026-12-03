@@ -114,11 +114,13 @@ export async function loginGasBackend(
 
 export async function bootstrapGasBackend(
   gasUrl: string,
-  token: string
+  token: string,
+  sessionId?: string
 ): Promise<{
   ok: boolean;
   user?: UserAccount;
   session?: SalesSession;
+  sessions?: SalesSession[];
   transactions?: Transaction[];
   error?: string;
   code?: string;
@@ -128,12 +130,14 @@ export async function bootstrapGasBackend(
       ok: boolean;
       user?: UserAccount;
       session?: SalesSession;
+      sessions?: SalesSession[];
       transactions?: Transaction[];
       error?: string;
       code?: string;
     }>(gasUrl, {
       action: 'bootstrap',
       token,
+      ...(sessionId ? { sessionId } : {}),
     });
     return res;
   } catch (err) {

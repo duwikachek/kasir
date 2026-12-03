@@ -272,7 +272,7 @@ function doPost(e) {
 
     switch (action) {
       case 'bootstrap':
-        return jsonResponse_(handleBootstrap_(user));
+        return jsonResponse_(handleBootstrap_(user, body));
       case 'createTransaction':
         return jsonResponse_(withLock_(function () { return handleCreateTransaction_(user, body); }));
       case 'updateOcrAndStatus':
@@ -436,16 +436,31 @@ function handleLogin_(body) {
 // 4. BOOTSTRAP DATA (Sesi aktif, Transaksi, File, Riwayat, Versi Laporan)
 // ============================================================================
 
-function handleBootstrap_(user) {
+function handleBootstrap_(user, body) {
   var ss = SpreadsheetApp.getActiveSpreadsheet();
   var sesiRows = ss.getSheetByName(TABS.SESI).getDataRange().getValues();
   var activeSessionRow = sesiRows[sesiRows.length - 1];
-  var sessionId = String(activeSessionRow[0]);
+  var activeSessionId = String(activeSessionRow[0]);
+  var requestedSessionId = body && body.sessionId ? String(body.sessionId) : activeSessionId;
+
+  var sessions = [];
+  for (var s = sesiRows.length - 1; s >= 1; s--) {
+    var sr = sesiRows[s];
+    if (!sr[0]) continue;
+    sessions.push({
+      id: String(sr[0]),
+      number: Number(sr[1] || s),
+      openedAt: String(sr[2] || ''),
+      closedAt: sr[3] ? String(sr[3]) : undefined,
+      status: String(sr[4] || 'Aktif'),
+      reportVersions: [],
+    });
+  }
 
   var versiRows = ss.getSheetByName(TABS.VERSI).getDataRange().getValues();
   var reportVersions = [];
   for (var v = 1; v < versiRows.length; v++) {
-    if (String(versiRows[v][0]) === sessionId) {
+    if (String(versiRows[v][0]) === activeSessionId) {
       reportVersions.push({
         versionNumber: String(versiRows[v][1]),
         createdAt: String(versiRows[v][2]),
@@ -497,7 +512,7 @@ function handleBootstrap_(user) {
   var transactions = [];
   for (var i = trxRows.length - 1; i >= 1; i--) {
     var r = trxRows[i];
-    if (String(r[1]) !== sessionId) continue;
+    if (requestedSessionId !== 'ALL' && String(r[1]) !== requestedSessionId) continue;
     var id = String(r[0]);
     var trxFiles = filesByTrx[id] || [];
     var paymentProof = findFirstFile_(trxFiles, 'bukti pembayaran');
@@ -562,13 +577,14 @@ function handleBootstrap_(user) {
     ok: true,
     user: user,
     session: {
-      id: sessionId,
+      id: activeSessionId,
       number: Number(activeSessionRow[1]),
       openedAt: String(activeSessionRow[2]),
       closedAt: activeSessionRow[3] ? String(activeSessionRow[3]) : undefined,
       status: String(activeSessionRow[4]),
       reportVersions: reportVersions,
     },
+    sessions: sessions,
     transactions: transactions,
   };
 }
