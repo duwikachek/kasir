@@ -3,7 +3,7 @@ import { AppImage } from '../components/AppImage';
 import { Badge } from '../components/Badge';
 import { useAppStore } from '../context/AppStore';
 import { FulfillmentStage, Transaction } from '../types/sales';
-import { formatDateTimeWIB, formatRupiah } from '../utils/format';
+import { formatDateTimeWIB, formatRupiah, formatSessionLabel } from '../utils/format';
 
 const STAGES: FulfillmentStage[] = ['Kemas', 'Kirim', 'Hold', 'Selesai'];
 const COURIERS = ['LION', 'JNE', 'JNT'] as const;
@@ -16,7 +16,7 @@ const MINUS_PRESETS = [
 ];
 
 export const PengirimanScreen: React.FC = () => {
-  const { transactions, updateFulfillmentStage } = useAppStore();
+  const { sessions, transactions, updateFulfillmentStage } = useAppStore();
   const [activeStage, setActiveStage] = useState<FulfillmentStage>('Kemas');
   const [search, setSearch] = useState('');
   const [resiModalTrx, setResiModalTrx] = useState<Transaction | null>(null);
@@ -236,6 +236,7 @@ export const PengirimanScreen: React.FC = () => {
                     )}
 
                     <div className="flex flex-wrap items-center gap-gutter-xs pt-gutter-xs">
+                      <Badge variant="neutral">{formatSessionLabel(t.sessionId, sessions)}</Badge>
                       {activeStage === 'Kemas' && (
                         <Badge
                           variant={t.fundsStatus === 'Dana sudah masuk' ? 'success' : 'neutral'}

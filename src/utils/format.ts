@@ -60,3 +60,13 @@ export function formatDateTimeWIB(iso: string): string {
   const mins = String(d.getMinutes()).padStart(2, '0');
   return `${day} ${months[d.getMonth()]} ${d.getFullYear()}, ${hours}:${mins} WIB`;
 }
+
+export function formatSessionLabel(
+  sessionId: string,
+  sessions?: Array<{ id: string; number: number }>
+): string {
+  const found = sessions?.find((s) => s.id === sessionId);
+  if (found) return `Sesi #${found.number}`;
+  const match = sessionId.match(/(\d+)$/);
+  return match ? `Sesi #${match[1]}` : sessionId;
+}

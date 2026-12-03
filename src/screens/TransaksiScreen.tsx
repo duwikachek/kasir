@@ -4,7 +4,12 @@ import { Badge } from '../components/Badge';
 import { useAppStore } from '../context/AppStore';
 import { ImageAttachment, Transaction } from '../types/sales';
 import { computeFileFingerprint } from '../utils/calculations';
-import { formatDateTimeShort, formatDateTimeWIB, formatRupiah } from '../utils/format';
+import {
+  formatDateTimeShort,
+  formatDateTimeWIB,
+  formatRupiah,
+  formatSessionLabel,
+} from '../utils/format';
 import { compressImageForUpload } from '../utils/imageCompress';
 
 type FilterTab = 'semua' | 'siap' | 'dicek' | 'dp' | 'batal';
@@ -12,6 +17,7 @@ type FilterTab = 'semua' | 'siap' | 'dicek' | 'dp' | 'batal';
 export const TransaksiScreen: React.FC = () => {
   const {
     currentUser,
+    sessions,
     transactions,
     markFundsReceived,
     updateTransactionDetails,
@@ -284,6 +290,7 @@ export const TransaksiScreen: React.FC = () => {
                     </p>
 
                     <div className="flex flex-wrap items-center gap-gutter-xs pt-gutter-xs">
+                      <Badge variant="neutral">{formatSessionLabel(t.sessionId, sessions)}</Badge>
                       {t.dataStatus === 'Siap' && <Badge variant="success">Siap</Badge>}
                       {t.dataStatus === 'Perlu dicek' && <Badge variant="warning">Perlu dicek</Badge>}
                       {t.dataStatus === 'Diproses' && <Badge variant="neutral">Diproses OCR</Badge>}

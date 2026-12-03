@@ -7,11 +7,12 @@ import {
   formatDateTimeWIB,
   formatIndonesianDate,
   formatRupiah,
+  formatSessionLabel,
   formatShortRupiah,
 } from '../utils/format';
 
 export const LaporanScreen: React.FC = () => {
-  const { currentUser, session, transactions, summary, setRoute, pushToast } = useAppStore();
+  const { currentUser, session, sessions, transactions, summary, setRoute, pushToast } = useAppStore();
   const [selectedDate, setSelectedDate] = useState<'semua' | string>('semua');
   const [previewTrx, setPreviewTrx] = useState<Transaction | null>(null);
 
@@ -225,10 +226,11 @@ export const LaporanScreen: React.FC = () => {
                 className="flex items-center justify-between gap-gutter-sm p-gutter-md rounded-md bg-surface-container-low border border-neutral-20"
               >
                 <div className="flex flex-col gap-gutter-xs min-w-0">
-                  <div className="flex items-center gap-gutter-xs">
+                  <div className="flex flex-wrap items-center gap-gutter-xs">
                     <span className="font-title text-title-md text-on-surface truncate">
                       {t.buyerName}
                     </span>
+                    <Badge variant="neutral">{formatSessionLabel(t.sessionId, sessions)}</Badge>
                     {t.fundsStatus === 'Belum dicek' && (
                       <Badge variant="warning">Belum cek mutasi</Badge>
                     )}
