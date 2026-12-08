@@ -1,10 +1,23 @@
-import React, { useRef, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { Badge } from '../components/Badge';
 import { useAppStore } from '../context/AppStore';
 import { ImageAttachment, PaymentType, ShippingType } from '../types/sales';
 import { computeFileFingerprint } from '../utils/calculations';
 import { formatRupiah } from '../utils/format';
 import { compressImageForUpload } from '../utils/imageCompress';
+import { parseVoiceInput } from '../utils/voiceCommandParser';
+
+interface BrowserSpeechRecognition {
+  lang: string;
+  interimResults: boolean;
+  continuous: boolean;
+  maxAlternatives: number;
+  onresult: ((event: { results: ArrayLike<ArrayLike<{ transcript: string }> & { isFinal: boolean }> }) => void) | null;
+  onerror: ((event: { error?: string }) => void) | null;
+  onend: (() => void) | null;
+  start: () => void;
+  stop: () => void;
+}
 
 async function fileToAttachment(
   file: File,
@@ -84,6 +97,8 @@ export const InputScreen: React.FC = () => {
   const [note, setNote] = useState('');
   const [formError, setFormError] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
+  const [isListening, setIsListening] = useState(false);
+  const [voiceTranscript, setVoiceTranscript] = useState('');
   const [clientRequestId, setClientRequestId] = useState(() => `req-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`);
 
   const paymentInputRef = useRef<HTMLInputElement>(null);
@@ -91,6 +106,22 @@ export const InputScreen: React.FC = () => {
   const cameraInputRef = useRef<HTMLInputElement>(null);
   const galleryInputRef = useRef<HTMLInputElement>(null);
   const shippingProofRef = useRef<HTMLInputElement>(null);
+  const noteTextareaRef = useRef<HTMLTextAreaElement>(null);
+  const recognitionRef = useRef<BrowserSpeechRecognition | null>(null);
+
+  const voiceSupported =
+    typeof window !== 'undefined' &&
+    Boolean(
+      (window as unknown as { SpeechRecognition?: unknown; webkitSpeechRecognition?: unknown })
+        .SpeechRecognition ||
+        (window as unknown as { webkitSpeechRecognition?: unknown }).webkitSpeechRecognition
+    );
+
+  useEffect(() => {
+    return () => {
+      recognitionRef.current?.stop();
+    };
+  }, []);
 
   const handlePaymentFile = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
@@ -134,12 +165,25 @@ export const InputScreen: React.FC = () => {
     setSettlementDueDate('');
     setDiscountAmount('0');
     setNote('');
+    setVoiceTranscript('');
     setFormError(null);
     setClientRequestId(`req-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`);
   };
 
-  const handleSubmit = async (e: React.FormEvent) => {
-    e.preventDefault();
+  const submitFormValues = async (overrides?: {
+    buyerName?: string;
+    pairCount?: number;
+    shippingType?: ShippingType | null;
+    shippingIncluded?: string;
+    shippingSeparate?: string;
+    note?: string;
+  }) => {
+    const activeBuyer = (overrides?.buyerName ?? buyerName).trim();
+    const activePairs = overrides?.pairCount ?? pairCount;
+    const activeShipping = overrides?.shippingType !== undefined ? overrides.shippingType : shippingType;
+    const activeShipInc = overrides?.shippingIncluded ?? shippingIncluded;
+    const activeShipSep = overrides?.shippingSeparate ?? shippingSeparate;
+    const activeNote = (overrides?.note ?? note).trim();
 
     if (session.status === 'Ditutup') {
       pushToast('warning', 'Sesi sudah ditutup. Transaksi baru akan tercatat sebagai koreksi.');
@@ -149,11 +193,11 @@ export const InputScreen: React.FC = () => {
       setFormError('Bukti pembayaran wajib diunggah (1 gambar).');
       return;
     }
-    if (!buyerName.trim()) {
+    if (!activeBuyer) {
       setFormError('Nama pembeli wajib diisi.');
       return;
     }
-    if (pairCount < 1) {
+    if (activePairs < 1) {
       setFormError('Jumlah sepatu minimal 1 pasang.');
       return;
     }
@@ -161,19 +205,19 @@ export const InputScreen: React.FC = () => {
       setFormError('Foto sepatu terjual wajib minimal 1 foto.');
       return;
     }
-    if (!shippingType) {
+    if (!activeShipping) {
       setFormError('Pilih jenis ongkir terlebih dahulu.');
       return;
     }
 
-    const incVal = Number(shippingIncluded || 0);
-    if (shippingType === 'termasuk' && incVal <= 0) {
+    const incVal = Number(activeShipInc || 0);
+    if (activeShipping === 'termasuk' && incVal <= 0) {
       setFormError('Nilai ongkir termasuk harus lebih dari Rp0.');
       return;
     }
 
-    const sepVal = Number(shippingSeparate || 0);
-    if (shippingType === 'terpisah' && shippingProof && sepVal <= 0) {
+    const sepVal = Number(activeShipSep || 0);
+    if (activeShipping === 'terpisah' && shippingProof && sepVal <= 0) {
       setFormError('Nominal ongkir terpisah harus lebih dari Rp0 jika bukti diunggah.');
       return;
     }
@@ -191,20 +235,20 @@ export const InputScreen: React.FC = () => {
 
     setSubmitting(true);
     const res = await createTransaction({
-      buyerName: buyerName.trim(),
-      pairCount,
-      shippingType,
-      shippingIncludedAmount: shippingType === 'termasuk' ? incVal : 0,
-      shippingSeparateAmount: shippingType === 'terpisah' ? sepVal : 0,
+      buyerName: activeBuyer,
+      pairCount: activePairs,
+      shippingType: activeShipping,
+      shippingIncludedAmount: activeShipping === 'termasuk' ? incVal : 0,
+      shippingSeparateAmount: activeShipping === 'terpisah' ? sepVal : 0,
       discountAmount: Math.max(0, Number(discountAmount || 0)),
       paymentProof,
       shoePhotos,
-      shippingProof: shippingType === 'terpisah' ? shippingProof ?? undefined : undefined,
+      shippingProof: activeShipping === 'terpisah' ? shippingProof ?? undefined : undefined,
       paymentType,
       agreedTotalAmount: paymentType === 'dp' ? agreedVal : undefined,
       dpAmount: paymentType === 'dp' && dpVal > 0 ? dpVal : undefined,
       settlementDueDate: paymentType === 'dp' && settlementDueDate ? settlementDueDate : undefined,
-      note: note.trim() || undefined,
+      note: activeNote || undefined,
       clientRequestId,
     });
     setSubmitting(false);
@@ -217,6 +261,116 @@ export const InputScreen: React.FC = () => {
 
     // PRD: Setelah Simpan dan unggahan berhasil, form kosong kembali
     resetForm();
+  };
+
+  const handleSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    await submitFormValues();
+  };
+
+  const toggleVoiceInput = () => {
+    if (isListening) {
+      recognitionRef.current?.stop();
+      setIsListening(false);
+      return;
+    }
+
+    const win = window as unknown as {
+      SpeechRecognition?: new () => BrowserSpeechRecognition;
+      webkitSpeechRecognition?: new () => BrowserSpeechRecognition;
+    };
+    const SpeechCtor = win.SpeechRecognition || win.webkitSpeechRecognition;
+    if (!SpeechCtor) {
+      pushToast('error', 'Browser ini belum mendukung fitur input suara.');
+      return;
+    }
+
+    const recognition = new SpeechCtor();
+    recognition.lang = 'id-ID';
+    recognition.interimResults = true;
+    recognition.continuous = false;
+    recognition.maxAlternatives = 1;
+    recognitionRef.current = recognition;
+
+    setVoiceTranscript('');
+    setFormError(null);
+    setIsListening(true);
+
+    recognition.onresult = (event) => {
+      let fullText = '';
+      let hasFinal = false;
+      for (let i = 0; i < event.results.length; i++) {
+        const res = event.results[i];
+        fullText += res[0]?.transcript ?? '';
+        if (res.isFinal) hasFinal = true;
+      }
+      setVoiceTranscript(fullText.trim());
+
+      if (!hasFinal) return;
+
+      const parsed = parseVoiceInput(fullText);
+      if (parsed.buyerName) setBuyerName(parsed.buyerName);
+      if (parsed.shippingType) setShippingType(parsed.shippingType);
+      if (parsed.shippingIncludedAmount !== undefined) {
+        setShippingIncluded(String(parsed.shippingIncludedAmount));
+      }
+      if (parsed.shippingSeparateAmount !== undefined) {
+        setShippingSeparate(String(parsed.shippingSeparateAmount));
+      }
+      if (parsed.pairCount !== undefined) {
+        setPairCount(parsed.pairCount);
+      }
+      if (parsed.noteText) {
+        setNote(parsed.noteText);
+      }
+
+      setIsListening(false);
+      recognition.stop();
+
+      if (parsed.hasNoteKeyword) {
+        pushToast('info', 'Input suara berhenti di Note. Lengkapi catatan lalu klik Simpan.');
+        setTimeout(() => {
+          noteTextareaRef.current?.focus();
+          noteTextareaRef.current?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+        }, 120);
+        return;
+      }
+
+      if (parsed.shouldAutoSave) {
+        void submitFormValues({
+          buyerName: parsed.buyerName ?? buyerName,
+          pairCount: parsed.pairCount ?? pairCount,
+          shippingType: parsed.shippingType ?? shippingType,
+          shippingIncluded:
+            parsed.shippingIncludedAmount !== undefined
+              ? String(parsed.shippingIncludedAmount)
+              : shippingIncluded,
+          shippingSeparate:
+            parsed.shippingSeparateAmount !== undefined
+              ? String(parsed.shippingSeparateAmount)
+              : shippingSeparate,
+          note: parsed.noteText ?? note,
+        });
+      }
+    };
+
+    recognition.onerror = (ev) => {
+      setIsListening(false);
+      if (ev.error !== 'aborted') {
+        pushToast('warning', 'Suara tidak tertangkap atau izin mikrofon ditolak.');
+      }
+    };
+
+    recognition.onend = () => {
+      setIsListening(false);
+    };
+
+    try {
+      recognition.start();
+    } catch {
+      setIsListening(false);
+      pushToast('error', 'Gagal mengaktifkan mikrofon.');
+    }
   };
 
   return (
@@ -447,6 +601,45 @@ export const InputScreen: React.FC = () => {
             )}
           </div>
         </section>
+
+        {/* Fitur Input Suara (setelah foto bukti & sepatu) */}
+        {voiceSupported && (
+          <section
+            aria-label="Input suara cepat"
+            className="flex flex-col gap-gutter-sm p-gutter-md rounded-md bg-surface-container border border-primary/30"
+          >
+            <div className="flex items-center justify-between gap-gutter-sm">
+              <div className="flex flex-col gap-gutter-xs min-w-0">
+                <span className="font-label text-label-md text-on-surface">
+                  Input Cepat Pakai Suara
+                </span>
+                <span className="font-label text-label-sm text-neutral-70">
+                  Ucap: &ldquo;Joko tanpa ongkir simpan&rdquo; / &ldquo;5 sepatu simpan&rdquo; / &ldquo;note&rdquo;
+                </span>
+              </div>
+              <button
+                type="button"
+                onClick={toggleVoiceInput}
+                disabled={submitting}
+                className={`inline-flex items-center gap-gutter-xs px-gutter-md py-gutter-sm rounded-DEFAULT font-label text-label-md shrink-0 transition-colors ${
+                  isListening
+                    ? 'bg-error-container text-on-error-container animate-pulse'
+                    : 'bg-primary-container text-on-primary-container hover:bg-primary'
+                }`}
+              >
+                <span className="material-symbols-outlined text-title-md" aria-hidden="true">
+                  {isListening ? 'mic_off' : 'mic'}
+                </span>
+                <span>{isListening ? 'Mendengarkan...' : 'Suara'}</span>
+              </button>
+            </div>
+            {voiceTranscript && (
+              <p className="font-mono text-mono-sm text-primary bg-surface-container-lowest px-gutter-sm py-gutter-xs rounded-DEFAULT border border-neutral-20">
+                &ldquo;{voiceTranscript}&rdquo;
+              </p>
+            )}
+          </section>
+        )}
 
         {/* 3. Nama Pembeli */}
         <section
@@ -806,6 +999,7 @@ export const InputScreen: React.FC = () => {
               <span className="font-label text-label-sm text-neutral-70">Opsional</span>
             </div>
             <textarea
+              ref={noteTextareaRef}
               rows={2}
               placeholder="Catatan khusus untuk admin, bagian packing, atau karyawan lain..."
               value={note}
