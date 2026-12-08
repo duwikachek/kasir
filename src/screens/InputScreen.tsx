@@ -348,73 +348,7 @@ export const InputScreen: React.FC = () => {
           )}
         </section>
 
-        {/* 2. Nama Pembeli & Jumlah Sepatu */}
-        <section
-          aria-labelledby="section-pembeli"
-          className="flex flex-col gap-gutter-lg p-gutter-lg rounded-md bg-surface-container-low border border-neutral-20"
-        >
-          <h2 id="section-pembeli" className="sr-only">
-            Detail pembeli dan jumlah sepatu
-          </h2>
-
-          <label className="flex flex-col gap-gutter-xs w-full">
-            <div className="flex items-center justify-between gap-gutter-xs">
-              <span className="font-label text-label-md text-on-surface">Nama pembeli</span>
-              <span className="font-label text-label-sm text-primary">Wajib</span>
-            </div>
-            <input
-              type="text"
-              placeholder="Ketik nama pembeli"
-              value={buyerName}
-              onChange={(e) => {
-                setBuyerName(e.target.value);
-                setFormError(null);
-              }}
-              aria-describedby="buyer-name-hint"
-              className="w-full px-gutter-lg py-gutter-md rounded-md bg-surface-container-lowest border border-neutral-20 text-on-surface font-body text-body-md placeholder:text-neutral-50 focus:border-primary-container focus:ring-1 focus:ring-primary-container focus:outline-none transition-colors duration-state-change"
-            />
-            <span id="buyer-name-hint" className="font-label text-label-sm text-neutral-70">
-              Terpisah dari nama pengirim di bukti transfer
-            </span>
-          </label>
-
-          {/* Jumlah sepatu (pasang) */}
-          <div className="flex items-center justify-between gap-gutter-md pt-gutter-sm border-t border-neutral-20">
-            <div className="flex flex-col gap-gutter-xs">
-              <span className="font-label text-label-md text-on-surface">Jumlah sepatu</span>
-              <span className="font-label text-label-sm text-neutral-70">
-                Satuan pasang · Minimal 1
-              </span>
-            </div>
-            <div className="flex items-center gap-gutter-sm bg-surface-container-lowest p-gutter-xs rounded-md border border-neutral-20">
-              <button
-                type="button"
-                onClick={() => setPairCount((c) => Math.max(1, c - 1))}
-                aria-label="Kurangi jumlah sepatu"
-                className="inline-flex items-center justify-center w-9 h-9 rounded-DEFAULT bg-surface-container-high text-on-surface hover:bg-surface-container-highest focus-visible:outline focus-visible:outline-2 focus-visible:outline-primary transition-colors duration-state-change"
-              >
-                <span className="material-symbols-outlined text-title-md" aria-hidden="true">
-                  remove
-                </span>
-              </button>
-              <span className="font-mono text-mono-lg text-on-surface w-8 text-center tabular-nums">
-                {pairCount}
-              </span>
-              <button
-                type="button"
-                onClick={() => setPairCount((c) => c + 1)}
-                aria-label="Tambah jumlah sepatu"
-                className="inline-flex items-center justify-center w-9 h-9 rounded-DEFAULT bg-surface-container-high text-on-surface hover:bg-surface-container-highest focus-visible:outline focus-visible:outline-2 focus-visible:outline-primary transition-colors duration-state-change"
-              >
-                <span className="material-symbols-outlined text-title-md" aria-hidden="true">
-                  add
-                </span>
-              </button>
-            </div>
-          </div>
-        </section>
-
-        {/* 3. Foto Sepatu Terjual (Wajib, minimal 1) */}
+        {/* 2. Foto Sepatu Terjual (Wajib, minimal 1) */}
         <section
           aria-labelledby="section-foto"
           className="flex flex-col gap-gutter-sm p-gutter-lg rounded-md bg-surface-container-low border border-neutral-20"
@@ -509,6 +443,37 @@ export const InputScreen: React.FC = () => {
               </button>
             )}
           </div>
+        </section>
+
+        {/* 3. Nama Pembeli */}
+        <section
+          aria-labelledby="section-pembeli"
+          className="flex flex-col gap-gutter-sm p-gutter-lg rounded-md bg-surface-container-low border border-neutral-20"
+        >
+          <h2 id="section-pembeli" className="sr-only">
+            Nama pembeli
+          </h2>
+
+          <label className="flex flex-col gap-gutter-xs w-full">
+            <div className="flex items-center justify-between gap-gutter-xs">
+              <span className="font-label text-label-md text-on-surface">Nama pembeli</span>
+              <span className="font-label text-label-sm text-primary">Wajib</span>
+            </div>
+            <input
+              type="text"
+              placeholder="Ketik nama pembeli"
+              value={buyerName}
+              onChange={(e) => {
+                setBuyerName(e.target.value);
+                setFormError(null);
+              }}
+              aria-describedby="buyer-name-hint"
+              className="w-full px-gutter-lg py-gutter-md rounded-md bg-surface-container-lowest border border-neutral-20 text-on-surface font-body text-body-md placeholder:text-neutral-50 focus:border-primary-container focus:ring-1 focus:ring-primary-container focus:outline-none transition-colors duration-state-change"
+            />
+            <span id="buyer-name-hint" className="font-label text-label-sm text-neutral-70">
+              Terpisah dari nama pengirim di bukti transfer
+            </span>
+          </label>
         </section>
 
         {/* 4. Jenis Ongkir (Wajib, tidak ada pilihan awal sesuai PRD) */}
@@ -638,7 +603,47 @@ export const InputScreen: React.FC = () => {
           )}
         </section>
 
-        {/* 4B. Status Pembayaran: Lunas vs DP (Uang Muka) */}
+        {/* 5. Jumlah Sepatu (pasang) */}
+        <section
+          aria-labelledby="section-jumlah-sepatu"
+          className="flex items-center justify-between gap-gutter-md p-gutter-lg rounded-md bg-surface-container-low border border-neutral-20"
+        >
+          <div className="flex flex-col gap-gutter-xs">
+            <h2 id="section-jumlah-sepatu" className="font-label text-label-md text-on-surface">
+              Jumlah sepatu
+            </h2>
+            <span className="font-label text-label-sm text-neutral-70">
+              Satuan pasang · Minimal 1
+            </span>
+          </div>
+          <div className="flex items-center gap-gutter-sm bg-surface-container-lowest p-gutter-xs rounded-md border border-neutral-20">
+            <button
+              type="button"
+              onClick={() => setPairCount((c) => Math.max(1, c - 1))}
+              aria-label="Kurangi jumlah sepatu"
+              className="inline-flex items-center justify-center w-9 h-9 rounded-DEFAULT bg-surface-container-high text-on-surface hover:bg-surface-container-highest focus-visible:outline focus-visible:outline-2 focus-visible:outline-primary transition-colors duration-state-change"
+            >
+              <span className="material-symbols-outlined text-title-md" aria-hidden="true">
+                remove
+              </span>
+            </button>
+            <span className="font-mono text-mono-lg text-on-surface w-8 text-center tabular-nums">
+              {pairCount}
+            </span>
+            <button
+              type="button"
+              onClick={() => setPairCount((c) => c + 1)}
+              aria-label="Tambah jumlah sepatu"
+              className="inline-flex items-center justify-center w-9 h-9 rounded-DEFAULT bg-surface-container-high text-on-surface hover:bg-surface-container-highest focus-visible:outline focus-visible:outline-2 focus-visible:outline-primary transition-colors duration-state-change"
+            >
+              <span className="material-symbols-outlined text-title-md" aria-hidden="true">
+                add
+              </span>
+            </button>
+          </div>
+        </section>
+
+        {/* 6. Status Pembayaran: Lunas vs DP (Uang Muka) */}
         <section
           aria-labelledby="section-pembayaran-dp"
           className="flex flex-col gap-gutter-md p-gutter-lg rounded-md bg-surface-container-low border border-neutral-20"
