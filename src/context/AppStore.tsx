@@ -1376,12 +1376,34 @@ export const AppStoreProvider: React.FC<{ children: React.ReactNode }> = ({ chil
         return { ok: false, error: 'Keterangan dan nominal pengeluaran wajib diisi (> Rp0).' };
       }
 
-      let expId = `EXP-${Date.now()}`;
-      let createdAt = new Date().toISOString();
+      const localId = `EXP-TMP-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`;
+      const nowIso = new Date().toISOString();
 
-      if (isLiveBackend && authToken) {
+      const newExp: Expense = {
+        id: localId,
+        sessionId: session.id,
+        createdAt: nowIso,
+        createdById: currentUser.id,
+        createdByName: currentUser.name,
+        category: input.category,
+        description: cleanDesc,
+        amount,
+        note: input.note?.trim() || undefined,
+        proof: input.proof,
+      };
+      setExpenses((prev) => [newExp, ...prev]);
+
+      if (!isLiveBackend || !authToken) {
+        pushToast('success', `Pengeluaran "${cleanDesc}" tersimpan.`);
+        return { ok: true };
+      }
+
+      // Live mode: unggah di latar belakang agar form langsung siap untuk input berikutnya
+      pushToast('success', `Pengeluaran "${cleanDesc}" masuk antrean. Mengunggah di latar belakang…`);
+      setUploadCount((c) => c + 1);
+
+      void (async () => {
         try {
-          setIsSyncing(true);
           const res = await callGasApi<{
             ok: boolean;
             id?: string;
@@ -1398,32 +1420,33 @@ export const AppStoreProvider: React.FC<{ children: React.ReactNode }> = ({ chil
             note: input.note?.trim() ?? '',
             proof: input.proof,
           });
-          setIsSyncing(false);
           if (!res.ok || !res.id) {
-            return { ok: false, error: res.error ?? 'Gagal menyimpan pengeluaran.' };
+            setExpenses((prev) => prev.filter((e) => e.id !== localId));
+            pushToast('error', `Gagal upload pengeluaran "${cleanDesc}": ${res.error ?? 'Error server'}`);
+            return;
           }
-          expId = res.id;
-          if (res.createdAt) createdAt = res.createdAt;
+          setExpenses((prev) =>
+            prev.map((e) =>
+              e.id === localId
+                ? {
+                    ...e,
+                    id: res.id!,
+                    createdAt: res.createdAt || e.createdAt,
+                  }
+                : e
+            )
+          );
         } catch (err) {
-          setIsSyncing(false);
-          return { ok: false, error: err instanceof Error ? err.message : 'Koneksi gagal.' };
+          setExpenses((prev) => prev.filter((e) => e.id !== localId));
+          pushToast(
+            'error',
+            `Gagal upload pengeluaran "${cleanDesc}": ${err instanceof Error ? err.message : 'Koneksi gagal.'}`
+          );
+        } finally {
+          setUploadCount((c) => Math.max(0, c - 1));
         }
-      }
+      })();
 
-      const newExp: Expense = {
-        id: expId,
-        sessionId: session.id,
-        createdAt,
-        createdById: currentUser.id,
-        createdByName: currentUser.name,
-        category: input.category,
-        description: cleanDesc,
-        amount,
-        note: input.note?.trim() || undefined,
-        proof: input.proof,
-      };
-      setExpenses((prev) => [newExp, ...prev]);
-      pushToast('success', `Pengeluaran "${cleanDesc}" tersimpan.`);
       return { ok: true };
     },
     [authToken, currentUser, gasUrl, isLiveBackend, pushToast, session.id]
