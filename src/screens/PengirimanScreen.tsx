@@ -270,6 +270,14 @@ export const PengirimanScreen: React.FC = () => {
                         </p>
                       </div>
                     )}
+
+                    {t.note && (
+                      <div className="mt-gutter-xs px-gutter-sm py-gutter-xs rounded-DEFAULT bg-primary/10 border border-primary/25">
+                        <p className="font-label text-label-sm text-on-surface">
+                          <span className="text-primary font-semibold">Note:</span> {t.note}
+                        </p>
+                      </div>
+                    )}
                   </div>
                 </header>
 

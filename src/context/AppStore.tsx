@@ -63,6 +63,7 @@ export interface CreateTransactionInput {
   agreedTotalAmount?: number;
   dpAmount?: number;
   settlementDueDate?: string;
+  note?: string;
   clientRequestId?: string;
 }
 
@@ -702,6 +703,7 @@ export const AppStoreProvider: React.FC<{ children: React.ReactNode }> = ({ chil
         dataStatus: 'Diproses',
         fundsStatus: 'Belum dicek',
         fulfillmentStage: 'Hold',
+        note: input.note?.trim() || undefined,
         paymentType: input.paymentType ?? 'lunas',
         agreedTotalAmount:
           input.paymentType === 'dp' ? input.agreedTotalAmount ?? 0 : undefined,
@@ -796,6 +798,7 @@ export const AppStoreProvider: React.FC<{ children: React.ReactNode }> = ({ chil
               agreedTotalAmount: input.agreedTotalAmount ?? 0,
               dpAmount: input.dpAmount ?? 0,
               settlementDueDate: input.settlementDueDate ?? '',
+              note: input.note?.trim() ?? '',
             }),
             runBrowserOcr(
               newTrx.paymentProof.name,
@@ -1687,6 +1690,7 @@ export const AppStoreProvider: React.FC<{ children: React.ReactNode }> = ({ chil
             agreedTotalAmount: item.input.agreedTotalAmount ?? 0,
             dpAmount: item.input.dpAmount ?? 0,
             settlementDueDate: item.input.settlementDueDate ?? '',
+            note: item.input.note?.trim() ?? '',
           });
 
           if (!uploadRes.ok || !uploadRes.id) {

@@ -81,6 +81,7 @@ export const InputScreen: React.FC = () => {
   const [dpAmount, setDpAmount] = useState('');
   const [settlementDueDate, setSettlementDueDate] = useState('');
   const [discountAmount, setDiscountAmount] = useState('0');
+  const [note, setNote] = useState('');
   const [formError, setFormError] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
   const [clientRequestId, setClientRequestId] = useState(() => `req-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`);
@@ -132,6 +133,7 @@ export const InputScreen: React.FC = () => {
     setDpAmount('');
     setSettlementDueDate('');
     setDiscountAmount('0');
+    setNote('');
     setFormError(null);
     setClientRequestId(`req-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`);
   };
@@ -202,6 +204,7 @@ export const InputScreen: React.FC = () => {
       agreedTotalAmount: paymentType === 'dp' ? agreedVal : undefined,
       dpAmount: paymentType === 'dp' && dpVal > 0 ? dpVal : undefined,
       settlementDueDate: paymentType === 'dp' && settlementDueDate ? settlementDueDate : undefined,
+      note: note.trim() || undefined,
       clientRequestId,
     });
     setSubmitting(false);
@@ -786,6 +789,29 @@ export const InputScreen: React.FC = () => {
             <span id="discount-hint" className="font-label text-label-sm text-neutral-70">
               Hanya dicatat jika nominal transfer sudah dipotong
             </span>
+          </label>
+        </section>
+
+        {/* 8. Note / Catatan Khusus (Opsional, paling bawah) */}
+        <section
+          aria-labelledby="section-note"
+          className="flex flex-col gap-gutter-sm p-gutter-lg rounded-md bg-surface-container-low border border-neutral-20"
+        >
+          <h2 id="section-note" className="sr-only">
+            Note atau catatan khusus
+          </h2>
+          <label className="flex flex-col gap-gutter-xs w-full">
+            <div className="flex items-center justify-between gap-gutter-xs">
+              <span className="font-label text-label-md text-on-surface">Note / Catatan</span>
+              <span className="font-label text-label-sm text-neutral-70">Opsional</span>
+            </div>
+            <textarea
+              rows={2}
+              placeholder="Catatan khusus untuk admin, bagian packing, atau karyawan lain..."
+              value={note}
+              onChange={(e) => setNote(e.target.value)}
+              className="w-full px-gutter-lg py-gutter-md rounded-md bg-surface-container-lowest border border-neutral-20 text-on-surface font-body text-body-md placeholder:text-neutral-50 focus:border-primary-container focus:ring-1 focus:ring-primary-container focus:outline-none"
+            />
           </label>
         </section>
 

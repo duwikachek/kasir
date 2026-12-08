@@ -72,6 +72,7 @@ function setupSpreadsheet() {
     'Waktu pelunasan',
     'Alasan hold',
     'Potongan harga',
+    'Catatan / Note',
   ]);
 
   ensureSheet_(ss, TABS.FILE, [
@@ -559,6 +560,7 @@ function handleBootstrap_(user, body) {
       fulfillmentStage: String(r[26] || 'Hold'),
       trackingNumber: r[27] ? String(r[27]) : undefined,
       holdReason: r[36] ? String(r[36]) : undefined,
+      note: r[38] ? String(r[38]) : undefined,
       paymentType: payType,
       agreedTotalAmount: r[30] !== '' && r[30] !== undefined ? Number(r[30]) : undefined,
       dpAmount: r[31] !== '' && r[31] !== undefined ? Number(r[31]) : undefined,
@@ -695,6 +697,7 @@ function handleCreateTransaction_(user, body) {
     '',
     '',
     Math.max(0, Number(body.discountAmount || 0)),
+    String(body.note || '').trim(),
   ]);
 
   appendHistory_(ss, user.name, trxId, 'Transaksi disimpan & masuk antrean OCR', '', 'Diproses');

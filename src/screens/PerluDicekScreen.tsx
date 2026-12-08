@@ -151,6 +151,14 @@ export const PerluDicekScreen: React.FC = () => {
         </div>
       </div>
 
+      {current.note && (
+        <div className="px-gutter-md py-gutter-sm rounded-md bg-primary/10 border border-primary/25">
+          <p className="font-label text-label-sm text-on-surface">
+            <span className="text-primary font-semibold">Note:</span> {current.note}
+          </p>
+        </div>
+      )}
+
       {/* Proof Image Preview */}
       <section
         aria-labelledby="section-bukti-cek"
