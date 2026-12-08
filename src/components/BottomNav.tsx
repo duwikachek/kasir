@@ -18,6 +18,7 @@ export const BottomNav: React.FC = () => {
   if (currentUser.role === 'atasan') {
     const bossItems: NavItem[] = [
       { id: 'laporan', label: 'Laporan', icon: 'analytics' },
+      { id: 'pengeluaran', label: 'Pengeluaran', icon: 'payments' },
       { id: 'transaksi', label: 'Bukti & Transaksi', icon: 'receipt_long' },
     ];
     return (
@@ -25,7 +26,7 @@ export const BottomNav: React.FC = () => {
         aria-label="Navigasi atasan"
         className="fixed bottom-0 left-0 right-0 z-30 max-w-md mx-auto bg-surface-container-lowest border-t border-neutral-20 px-gutter-xs py-gutter-xs"
       >
-        <ul className="grid grid-cols-2 items-center">
+        <ul className="grid grid-cols-3 items-center">
           {bossItems.map((item) => {
             const active = route === item.id;
             return (
@@ -55,6 +56,7 @@ export const BottomNav: React.FC = () => {
     );
   }
 
+  const isAdmin = currentUser.role === 'admin';
   const items: NavItem[] = [
     { id: 'input', label: 'Input', icon: 'add_box' },
     { id: 'transaksi', label: 'Transaksi', icon: 'receipt_long' },
@@ -65,6 +67,7 @@ export const BottomNav: React.FC = () => {
       badgeCount: summary.pendingCheckCount,
     },
     { id: 'pengiriman', label: 'Pengiriman', icon: 'local_shipping' },
+    ...(isAdmin ? [{ id: 'pengeluaran' as AppRoute, label: 'Keluar', icon: 'payments' }] : []),
     { id: 'laporan', label: 'Laporan', icon: 'analytics' },
   ];
 
@@ -73,7 +76,7 @@ export const BottomNav: React.FC = () => {
       aria-label="Navigasi utama"
       className="fixed bottom-0 left-0 right-0 z-30 max-w-md mx-auto bg-surface-container-lowest border-t border-neutral-20 px-gutter-xs py-gutter-xs"
     >
-      <ul className="grid grid-cols-5 items-center">
+      <ul className={`grid ${isAdmin ? 'grid-cols-6' : 'grid-cols-5'} items-center`}>
         {items.map((item) => {
           const active =
             route === item.id || (item.id === 'laporan' && route === 'tutup-penjualan');

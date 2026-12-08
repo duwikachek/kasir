@@ -20,6 +20,7 @@ import {
 import { runBrowserOcr } from '../services/ocr';
 import {
   AppRoute,
+  Expense,
   FulfillmentStage,
   ImageAttachment,
   PaymentType,
@@ -72,6 +73,15 @@ interface PersistedState {
   failedAttempts: Record<string, number>;
   session: SalesSession;
   transactions: Transaction[];
+  expenses?: Expense[];
+}
+
+export interface CreateExpenseInput {
+  category: string;
+  description: string;
+  amount: number;
+  note?: string;
+  proof?: ImageAttachment;
 }
 
 interface AppStoreValue {
@@ -82,6 +92,10 @@ interface AppStoreValue {
   viewSessionId: string;
   selectViewSession: (sessionId: string) => Promise<void>;
   transactions: Transaction[];
+  expenses: Expense[];
+  totalExpenses: number;
+  createExpense: (input: CreateExpenseInput) => Promise<{ ok: boolean; error?: string }>;
+  deleteExpense: (id: string) => Promise<{ ok: boolean; error?: string }>;
   summary: ReportSummary;
   route: AppRoute;
   setRoute: (route: AppRoute) => void;
@@ -241,6 +255,7 @@ export const AppStoreProvider: React.FC<{ children: React.ReactNode }> = ({ chil
   );
   const viewSessionIdRef = useRef<string>(viewSessionId);
   const [transactions, setTransactions] = useState<Transaction[]>(initial.transactions);
+  const [expenses, setExpenses] = useState<Expense[]>(initial.expenses ?? []);
   const [route, setRoute] = useState<AppRoute>('input');
   const [toasts, setToasts] = useState<ToastMessage[]>([]);
   const [isSyncingState, setIsSyncing] = useState(false);
@@ -275,12 +290,13 @@ export const AppStoreProvider: React.FC<{ children: React.ReactNode }> = ({ chil
         failedAttempts,
         session,
         transactions,
+        expenses,
       };
       localStorage.setItem(STORAGE_KEY, JSON.stringify(payload));
     } catch {
       // ignore quota exceeded
     }
-  }, [currentUserId, failedAttempts, isLiveBackend, session, transactions]);
+  }, [currentUserId, expenses, failedAttempts, isLiveBackend, session, transactions]);
 
   useEffect(() => {
     if (!isLiveBackend || !liveUser) return;
@@ -367,6 +383,9 @@ export const AppStoreProvider: React.FC<{ children: React.ReactNode }> = ({ chil
           setTransactions([...pendingOnly, ...res.transactions]);
           setOfflineQueueCount(queued.length);
         }
+        if (Array.isArray(res.expenses)) {
+          setExpenses(res.expenses);
+        }
       } catch {
         setIsSyncing(false);
       }
@@ -434,6 +453,8 @@ export const AppStoreProvider: React.FC<{ children: React.ReactNode }> = ({ chil
             setSessions(boot.sessions);
           }
           if (boot.transactions) setTransactions(boot.transactions);
+          if (Array.isArray(boot.expenses)) setExpenses(boot.expenses);
+          else setExpenses([]);
         }
         setRoute(res.user.role === 'atasan' ? 'laporan' : 'input');
         pushToast('success', `Selamat datang, ${res.user.name} (Google Sheets)`);
@@ -481,6 +502,7 @@ export const AppStoreProvider: React.FC<{ children: React.ReactNode }> = ({ chil
     setAuthToken(null);
     setLiveUser(null);
     setCurrentUserId(null);
+    setExpenses([]);
     saveLiveCache(null);
     setRoute('input');
   }, []);
@@ -1332,6 +1354,108 @@ export const AppStoreProvider: React.FC<{ children: React.ReactNode }> = ({ chil
     [accounts, authToken, currentUser, gasUrl, isLiveBackend, pushToast]
   );
 
+  const visibleExpenses = useMemo(() => {
+    if (currentUser?.role !== 'admin' && currentUser?.role !== 'atasan') return [];
+    if (isLiveBackend || viewSessionId === 'ALL') return expenses;
+    return expenses.filter((e) => e.sessionId === viewSessionId);
+  }, [currentUser?.role, expenses, isLiveBackend, viewSessionId]);
+
+  const totalExpenses = useMemo(
+    () => visibleExpenses.reduce((sum, e) => sum + (Number(e.amount) || 0), 0),
+    [visibleExpenses]
+  );
+
+  const createExpense = useCallback(
+    async (input: CreateExpenseInput): Promise<{ ok: boolean; error?: string }> => {
+      if (currentUser?.role !== 'admin' && currentUser?.role !== 'atasan') {
+        return { ok: false, error: 'Hanya Admin & Atasan yang dapat mencatat pengeluaran.' };
+      }
+      const cleanDesc = input.description.trim();
+      const amount = Math.max(0, Number(input.amount || 0));
+      if (!cleanDesc || amount <= 0) {
+        return { ok: false, error: 'Keterangan dan nominal pengeluaran wajib diisi (> Rp0).' };
+      }
+
+      let expId = `EXP-${Date.now()}`;
+      let createdAt = new Date().toISOString();
+
+      if (isLiveBackend && authToken) {
+        try {
+          setIsSyncing(true);
+          const res = await callGasApi<{
+            ok: boolean;
+            id?: string;
+            createdAt?: string;
+            driveFileId?: string;
+            error?: string;
+          }>(gasUrl, {
+            action: 'createExpense',
+            token: authToken,
+            sessionId: session.id,
+            category: input.category,
+            description: cleanDesc,
+            amount,
+            note: input.note?.trim() ?? '',
+            proof: input.proof,
+          });
+          setIsSyncing(false);
+          if (!res.ok || !res.id) {
+            return { ok: false, error: res.error ?? 'Gagal menyimpan pengeluaran.' };
+          }
+          expId = res.id;
+          if (res.createdAt) createdAt = res.createdAt;
+        } catch (err) {
+          setIsSyncing(false);
+          return { ok: false, error: err instanceof Error ? err.message : 'Koneksi gagal.' };
+        }
+      }
+
+      const newExp: Expense = {
+        id: expId,
+        sessionId: session.id,
+        createdAt,
+        createdById: currentUser.id,
+        createdByName: currentUser.name,
+        category: input.category,
+        description: cleanDesc,
+        amount,
+        note: input.note?.trim() || undefined,
+        proof: input.proof,
+      };
+      setExpenses((prev) => [newExp, ...prev]);
+      pushToast('success', `Pengeluaran "${cleanDesc}" tersimpan.`);
+      return { ok: true };
+    },
+    [authToken, currentUser, gasUrl, isLiveBackend, pushToast, session.id]
+  );
+
+  const deleteExpense = useCallback(
+    async (id: string): Promise<{ ok: boolean; error?: string }> => {
+      if (currentUser?.role !== 'admin' && currentUser?.role !== 'atasan') {
+        return { ok: false, error: 'Akses ditolak.' };
+      }
+      if (isLiveBackend && authToken) {
+        try {
+          setIsSyncing(true);
+          const res = await callGasApi(gasUrl, {
+            action: 'deleteExpense',
+            token: authToken,
+            id,
+          });
+          setIsSyncing(false);
+          if (!res.ok) return { ok: false, error: res.error ?? 'Gagal menghapus pengeluaran.' };
+        } catch (err) {
+          setIsSyncing(false);
+          return { ok: false, error: err instanceof Error ? err.message : 'Koneksi gagal.' };
+        }
+      }
+      setExpenses((prev) => prev.filter((e) => e.id !== id));
+      pushToast('info', 'Catatan pengeluaran dihapus.');
+      return { ok: true };
+    },
+    [authToken, currentUser?.role, gasUrl, isLiveBackend, pushToast]
+  );
+
   const visibleTransactions = useMemo(() => {
     if (isLiveBackend || viewSessionId === 'ALL') return transactions;
     return transactions.filter((t) => t.sessionId === viewSessionId);
@@ -1823,6 +1947,10 @@ export const AppStoreProvider: React.FC<{ children: React.ReactNode }> = ({ chil
     viewSessionId,
     selectViewSession,
     transactions: visibleTransactions,
+    expenses: visibleExpenses,
+    totalExpenses,
+    createExpense,
+    deleteExpense,
     summary,
     route,
     setRoute,

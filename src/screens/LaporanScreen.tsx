@@ -13,7 +13,7 @@ import {
 } from '../utils/format';
 
 export const LaporanScreen: React.FC = () => {
-  const { currentUser, session, sessions, transactions, summary, setRoute, pushToast } = useAppStore();
+  const { currentUser, session, sessions, transactions, totalExpenses, summary, setRoute, pushToast } = useAppStore();
   const [selectedDate, setSelectedDate] = useState<'semua' | string>('semua');
   const [previewTrx, setPreviewTrx] = useState<Transaction | null>(null);
 
@@ -166,6 +166,39 @@ export const LaporanScreen: React.FC = () => {
             {formatRupiah(summary.totalPendingDpBalance)}
           </span>
         </article>
+      )}
+
+      {(isAdmin || isAtasan) && (
+        <section
+          aria-label="Ringkasan pengeluaran dan laba bersih"
+          className="grid grid-cols-2 gap-gutter-md"
+        >
+          <article className="flex flex-col justify-between gap-gutter-sm p-gutter-md rounded-md bg-surface-container-low border border-error/40">
+            <span className="font-label text-label-sm text-error">Total pengeluaran</span>
+            <div className="flex items-center justify-between gap-gutter-xs">
+              <span className="font-mono text-mono-lg text-on-surface tabular-nums">
+                {formatRupiah(totalExpenses)}
+              </span>
+              <button
+                type="button"
+                onClick={() => setRoute('pengeluaran')}
+                className="font-label text-label-sm text-primary hover:underline"
+              >
+                Kelola
+              </button>
+            </div>
+          </article>
+          <article className="flex flex-col justify-between gap-gutter-sm p-gutter-md rounded-md bg-surface-container-low border border-primary-container">
+            <span className="font-label text-label-sm text-primary">Laba bersih toko</span>
+            <span
+              className={`font-mono text-mono-lg tabular-nums ${
+                summary.shoeSales - totalExpenses >= 0 ? 'text-success' : 'text-error'
+              }`}
+            >
+              {formatRupiah(summary.shoeSales - totalExpenses)}
+            </span>
+          </article>
+        </section>
       )}
 
       {/* Per-Operator Breakdown */}

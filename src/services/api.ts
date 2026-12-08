@@ -1,4 +1,4 @@
-import { SalesSession, Transaction, UserAccount } from '../types/sales';
+import { Expense, SalesSession, Transaction, UserAccount } from '../types/sales';
 
 const GAS_URL_STORAGE_KEY = 'juara_jualan_gas_url';
 const GAS_TOKEN_STORAGE_KEY = 'juara_jualan_gas_token';
@@ -122,6 +122,7 @@ export async function bootstrapGasBackend(
   session?: SalesSession;
   sessions?: SalesSession[];
   transactions?: Transaction[];
+  expenses?: Expense[];
   error?: string;
   code?: string;
 }> {
@@ -132,6 +133,7 @@ export async function bootstrapGasBackend(
       session?: SalesSession;
       sessions?: SalesSession[];
       transactions?: Transaction[];
+      expenses?: Expense[];
       error?: string;
       code?: string;
     }>(gasUrl, {

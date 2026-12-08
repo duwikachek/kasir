@@ -142,6 +142,20 @@ export type AppRoute =
   | 'transaksi'
   | 'perlu-dicek'
   | 'pengiriman'
+  | 'pengeluaran'
   | 'laporan'
   | 'tutup-penjualan'
   | 'admin';
+
+export interface Expense {
+  id: string;
+  sessionId: string;
+  createdAt: string;
+  createdById: string;
+  createdByName: string;
+  category: string;
+  description: string;
+  amount: number;
+  note?: string;
+  proof?: ImageAttachment;
+}

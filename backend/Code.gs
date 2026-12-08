@@ -24,6 +24,7 @@ var TABS = {
   PENGGUNA: 'Pengguna',
   RIWAYAT: 'Riwayat',
   DASHBOARD: 'Dashboard',
+  PENGELUARAN: 'Pengeluaran',
 };
 
 // ============================================================================
@@ -158,13 +159,32 @@ function setupSpreadsheet() {
     'Nilai baru',
   ]);
 
+  ensureExpenseSheet_(ss);
+
   getOrCreateDriveFolder_();
   var rootFolder = getOrCreateDriveFolder_();
   getOrCreateSubfolder_(rootFolder, 'Bukti Pembayaran');
   getOrCreateSubfolder_(rootFolder, 'Foto Sepatu');
   getOrCreateSubfolder_(rootFolder, 'Bukti Ongkir');
+  getOrCreateSubfolder_(rootFolder, 'Bukti Pengeluaran');
   setupDashboard();
-  Logger.log('Setup Juara Jualan selesai: 6 tab, Dashboard & folder Drive siap.');
+  Logger.log('Setup Juara Jualan selesai: tab, Dashboard & folder Drive siap.');
+}
+
+function ensureExpenseSheet_(ss) {
+  return ensureSheet_(ss, TABS.PENGELUARAN, [
+    'ID pengeluaran',
+    'ID sesi',
+    'Waktu input',
+    'ID penginput',
+    'Nama penginput',
+    'Kategori',
+    'Keterangan',
+    'Nominal',
+    'Catatan',
+    'Drive File ID',
+    'Nama file',
+  ]);
 }
 
 function ensureSheet_(ss, name, headers) {
@@ -191,6 +211,7 @@ var DRIVE_SUBFOLDER_MAP = {
   'bukti pelunasan': 'Bukti Pembayaran',
   'foto sepatu': 'Foto Sepatu',
   'bukti ongkir': 'Bukti Ongkir',
+  'bukti pengeluaran': 'Bukti Pengeluaran',
 };
 
 function getOrCreateSubfolder_(parentFolder, name, cache) {
@@ -296,6 +317,10 @@ function doPost(e) {
         return jsonResponse_(withLock_(function () { return handleCloseSession_(user, body); }));
       case 'openNewSession':
         return jsonResponse_(withLock_(function () { return handleOpenNewSession_(user); }));
+      case 'createExpense':
+        return jsonResponse_(withLock_(function () { return handleCreateExpense_(user, body); }));
+      case 'deleteExpense':
+        return jsonResponse_(withLock_(function () { return handleDeleteExpense_(user, body); }));
       case 'listUsers':
         return jsonResponse_(handleListUsers_(user));
       case 'createUser':
@@ -575,6 +600,40 @@ function handleBootstrap_(user, body) {
     });
   }
 
+  var expenses = [];
+  if (user.role === 'admin' || user.role === 'atasan') {
+    var expSheet = ss.getSheetByName(TABS.PENGELUARAN);
+    if (expSheet && expSheet.getLastRow() > 1) {
+      var expRows = expSheet.getDataRange().getValues();
+      for (var e = expRows.length - 1; e >= 1; e--) {
+        var er = expRows[e];
+        if (!er[0]) continue;
+        if (requestedSessionId !== 'ALL' && String(er[1]) !== requestedSessionId) continue;
+        var expFileId = er[9] ? String(er[9]) : '';
+        expenses.push({
+          id: String(er[0]),
+          sessionId: String(er[1]),
+          createdAt: String(er[2]),
+          createdById: String(er[3]),
+          createdByName: String(er[4]),
+          category: String(er[5]),
+          description: String(er[6]),
+          amount: Number(er[7] || 0),
+          note: er[8] ? String(er[8]) : undefined,
+          proof: expFileId
+            ? {
+                id: expFileId,
+                name: String(er[10] || 'Nota Pengeluaran'),
+                dataUrl: gasUrl + '?action=image&fileId=' + encodeURIComponent(expFileId),
+                fingerprint: '',
+                createdAt: String(er[2]),
+              }
+            : undefined,
+        });
+      }
+    }
+  }
+
   return {
     ok: true,
     user: user,
@@ -588,7 +647,66 @@ function handleBootstrap_(user, body) {
     },
     sessions: sessions,
     transactions: transactions,
+    expenses: expenses,
   };
+}
+
+function handleCreateExpense_(user, body) {
+  if (user.role !== 'admin' && user.role !== 'atasan') {
+    return { ok: false, error: 'Akses ditolak. Hanya Admin & Atasan yang dapat mencatat pengeluaran.' };
+  }
+  var ss = SpreadsheetApp.getActiveSpreadsheet();
+  var expSheet = ensureExpenseSheet_(ss);
+  var nowIso = nowWibIso_();
+  var seq = expSheet.getLastRow() + 100;
+  var expId = 'EXP-' + Utilities.formatDate(new Date(), 'Asia/Jakarta', 'yyyyMMdd') + '-' + seq;
+
+  var driveFileId = '';
+  var fileName = '';
+  if (body.proof && body.proof.dataUrl) {
+    var folder = getOrCreateDriveFolder_();
+    var fileInfo = saveImageToDrive_(folder, ss, expId, 'bukti pengeluaran', body.proof);
+    driveFileId = fileInfo.driveFileId;
+    fileName = String(body.proof.name || 'Nota Pengeluaran');
+  }
+
+  var amount = Math.max(0, Number(body.amount || 0));
+  expSheet.appendRow([
+    expId,
+    String(body.sessionId || 'sesi-1'),
+    nowIso,
+    user.id,
+    user.name,
+    String(body.category || 'Operasional').trim(),
+    String(body.description || '').trim(),
+    amount,
+    String(body.note || '').trim(),
+    driveFileId,
+    fileName,
+  ]);
+
+  appendHistory_(ss, user.name, expId, 'Catat pengeluaran (' + String(body.category || '') + ')', '', 'Rp' + amount);
+  return { ok: true, id: expId, createdAt: nowIso, driveFileId: driveFileId };
+}
+
+function handleDeleteExpense_(user, body) {
+  if (user.role !== 'admin' && user.role !== 'atasan') {
+    return { ok: false, error: 'Akses ditolak.' };
+  }
+  var ss = SpreadsheetApp.getActiveSpreadsheet();
+  var expSheet = ss.getSheetByName(TABS.PENGELUARAN);
+  if (!expSheet || expSheet.getLastRow() <= 1) {
+    return { ok: false, error: 'Data pengeluaran tidak ditemukan.' };
+  }
+  var rows = expSheet.getDataRange().getValues();
+  for (var i = 1; i < rows.length; i++) {
+    if (String(rows[i][0]) === String(body.id)) {
+      expSheet.deleteRow(i + 1);
+      appendHistory_(ss, user.name, String(body.id), 'Hapus catatan pengeluaran', String(rows[i][6]), 'Dihapus');
+      return { ok: true };
+    }
+  }
+  return { ok: false, error: 'Data pengeluaran tidak ditemukan.' };
 }
 
 function findFirstFile_(list, jenis) {
