@@ -13,7 +13,7 @@ import {
 } from '../utils/format';
 
 export const LaporanScreen: React.FC = () => {
-  const { currentUser, session, sessions, transactions, totalExpenses, summary, setRoute, pushToast } = useAppStore();
+  const { currentUser, session, sessions, transactions, totalExpenses, stockSummary, summary, setRoute, pushToast } = useAppStore();
   const [selectedDate, setSelectedDate] = useState<'semua' | string>('semua');
   const [previewTrx, setPreviewTrx] = useState<Transaction | null>(null);
 
@@ -199,6 +199,35 @@ export const LaporanScreen: React.FC = () => {
             </span>
           </article>
         </section>
+      )}
+
+      {(isAdmin || isAtasan) && (
+        <article className="flex items-center justify-between gap-gutter-md p-gutter-md rounded-md bg-surface-container-low border border-neutral-20">
+          <div className="flex flex-col gap-gutter-xs">
+            <span className="font-label text-label-md text-on-surface">
+              Sisa Stok Barang Global
+            </span>
+            <span className="font-label text-label-sm text-neutral-70">
+              Masuk {stockSummary.totalIn} psg · Terjual {stockSummary.totalSoldGlobal} psg (semua sesi)
+            </span>
+          </div>
+          <div className="flex items-center gap-gutter-sm shrink-0">
+            <span
+              className={`font-mono text-mono-lg font-semibold tabular-nums ${
+                stockSummary.remainingStock <= 10 ? 'text-warning' : 'text-success'
+              }`}
+            >
+              {stockSummary.remainingStock} psg
+            </span>
+            <button
+              type="button"
+              onClick={() => setRoute('stok')}
+              className="px-gutter-sm py-gutter-xs rounded-DEFAULT bg-primary-container text-on-primary-container font-label text-label-sm hover:bg-primary"
+            >
+              Kelola Stok
+            </button>
+          </div>
+        </article>
       )}
 
       {/* Per-Operator Breakdown */}

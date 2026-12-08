@@ -10,6 +10,7 @@ import { LoginScreen } from './screens/LoginScreen';
 import { PengeluaranScreen } from './screens/PengeluaranScreen';
 import { PengirimanScreen } from './screens/PengirimanScreen';
 import { PerluDicekScreen } from './screens/PerluDicekScreen';
+import { StokScreen } from './screens/StokScreen';
 import { TransaksiScreen } from './screens/TransaksiScreen';
 import { TutupPenjualanScreen } from './screens/TutupPenjualanScreen';
 
@@ -35,6 +36,7 @@ const AppShell: React.FC = () => {
         {route === 'perlu-dicek' && <PerluDicekScreen />}
         {route === 'pengiriman' && <PengirimanScreen />}
         {route === 'pengeluaran' && <PengeluaranScreen />}
+        {route === 'stok' && <StokScreen />}
         {route === 'laporan' && <LaporanScreen />}
         {route === 'tutup-penjualan' && <TutupPenjualanScreen />}
         {route === 'admin' && <AdminScreen />}

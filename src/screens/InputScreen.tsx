@@ -79,7 +79,7 @@ function createSampleShoe(): ImageAttachment {
 }
 
 export const InputScreen: React.FC = () => {
-  const { transactions, session, createTransaction, pushToast } = useAppStore();
+  const { transactions, stockSummary, session, createTransaction, pushToast } = useAppStore();
 
   const [paymentProof, setPaymentProof] = useState<ImageAttachment | null>(null);
   const [buyerName, setBuyerName] = useState('');
@@ -376,11 +376,16 @@ export const InputScreen: React.FC = () => {
   return (
     <div className="flex flex-col gap-gutter-lg">
       {/* Page Title & Count */}
-      <div className="flex items-baseline justify-between gap-gutter-sm">
+      <div className="flex items-center justify-between gap-gutter-sm">
         <h1 className="font-headline text-headline-lg text-on-surface">Input penjualan</h1>
-        <span className="font-mono text-mono-sm text-primary tabular-nums">
-          {transactions.length} transaksi
-        </span>
+        <div className="flex items-center gap-gutter-xs shrink-0">
+          <Badge variant={stockSummary.remainingStock <= 10 ? 'warning' : 'neutral'}>
+            Sisa stok: {stockSummary.remainingStock} psg
+          </Badge>
+          <span className="font-mono text-mono-sm text-primary tabular-nums">
+            {transactions.length} trx
+          </span>
+        </div>
       </div>
 
       <form onSubmit={handleSubmit} className="flex flex-col gap-gutter-lg" noValidate>

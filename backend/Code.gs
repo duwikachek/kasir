@@ -25,6 +25,7 @@ var TABS = {
   RIWAYAT: 'Riwayat',
   DASHBOARD: 'Dashboard',
   PENGELUARAN: 'Pengeluaran',
+  STOK: 'Stok',
 };
 
 // ============================================================================
@@ -160,6 +161,7 @@ function setupSpreadsheet() {
   ]);
 
   ensureExpenseSheet_(ss);
+  ensureStockSheet_(ss);
 
   getOrCreateDriveFolder_();
   var rootFolder = getOrCreateDriveFolder_();
@@ -184,6 +186,18 @@ function ensureExpenseSheet_(ss) {
     'Catatan',
     'Drive File ID',
     'Nama file',
+  ]);
+}
+
+function ensureStockSheet_(ss) {
+  return ensureSheet_(ss, TABS.STOK, [
+    'ID stok',
+    'Waktu',
+    'ID penginput',
+    'Nama penginput',
+    'Jenis',
+    'Jumlah',
+    'Catatan',
   ]);
 }
 
@@ -321,6 +335,10 @@ function doPost(e) {
         return jsonResponse_(withLock_(function () { return handleCreateExpense_(user, body); }));
       case 'deleteExpense':
         return jsonResponse_(withLock_(function () { return handleDeleteExpense_(user, body); }));
+      case 'createStockEntry':
+        return jsonResponse_(withLock_(function () { return handleCreateStockEntry_(user, body); }));
+      case 'deleteStockEntry':
+        return jsonResponse_(withLock_(function () { return handleDeleteStockEntry_(user, body); }));
       case 'listUsers':
         return jsonResponse_(handleListUsers_(user));
       case 'createUser':
@@ -634,6 +652,8 @@ function handleBootstrap_(user, body) {
     }
   }
 
+  var stockData = computeStockData_(ss, user.role === 'admin' || user.role === 'atasan');
+
   return {
     ok: true,
     user: user,
@@ -648,7 +668,119 @@ function handleBootstrap_(user, body) {
     sessions: sessions,
     transactions: transactions,
     expenses: expenses,
+    stockSummary: stockData.summary,
+    stockEntries: stockData.entries,
   };
+}
+
+function computeStockData_(ss, includeEntries) {
+  var trxRows = ss.getSheetByName(TABS.TRANSAKSI).getDataRange().getValues();
+  var totalSoldGlobal = 0;
+  for (var i = 1; i < trxRows.length; i++) {
+    if (!trxRows[i][0]) continue;
+    if (String(trxRows[i][23]) === 'Dibatalkan') continue;
+    totalSoldGlobal += Number(trxRows[i][8] || 1);
+  }
+
+  var totalIn = 0;
+  var entries = [];
+  var stockSheet = ss.getSheetByName(TABS.STOK);
+  if (stockSheet && stockSheet.getLastRow() > 1) {
+    var sRows = stockSheet.getDataRange().getValues();
+    for (var j = sRows.length - 1; j >= 1; j--) {
+      var sr = sRows[j];
+      if (!sr[0]) continue;
+      var qty = Number(sr[5] || 0);
+      totalIn += qty;
+      if (includeEntries) {
+        entries.push({
+          id: String(sr[0]),
+          createdAt: String(sr[1]),
+          createdById: String(sr[2]),
+          createdByName: String(sr[3]),
+          type: String(sr[4] || 'masuk'),
+          quantity: qty,
+          note: sr[6] ? String(sr[6]) : undefined,
+        });
+      }
+    }
+  }
+
+  return {
+    summary: {
+      totalIn: totalIn,
+      totalSoldGlobal: totalSoldGlobal,
+      remainingStock: totalIn - totalSoldGlobal,
+    },
+    entries: entries,
+  };
+}
+
+function handleCreateStockEntry_(user, body) {
+  if (user.role !== 'admin' && user.role !== 'atasan') {
+    return { ok: false, error: 'Akses ditolak. Hanya Admin & Atasan yang dapat mengelola stok.' };
+  }
+  var ss = SpreadsheetApp.getActiveSpreadsheet();
+  var stockSheet = ensureStockSheet_(ss);
+  var nowIso = nowWibIso_();
+  var seq = stockSheet.getLastRow() + 100;
+  var stockId = 'STK-' + Utilities.formatDate(new Date(), 'Asia/Jakarta', 'yyyyMMdd') + '-' + seq;
+  var type = body.type === 'koreksi' ? 'koreksi' : 'masuk';
+  var qty = Number(body.quantity || 0);
+  if (type === 'masuk') {
+    qty = Math.abs(qty);
+  }
+  if (!qty || isNaN(qty)) {
+    return { ok: false, error: 'Jumlah stok tidak valid.' };
+  }
+  var note = String(body.note || '').trim();
+
+  stockSheet.appendRow([
+    stockId,
+    nowIso,
+    user.id,
+    user.name,
+    type,
+    qty,
+    note,
+  ]);
+
+  appendHistory_(ss, user.name, stockId, 'Stok ' + type + ' (' + (qty > 0 ? '+' + qty : qty) + ' psg)', '', note);
+  var stockData = computeStockData_(ss, true);
+  return {
+    ok: true,
+    entry: {
+      id: stockId,
+      createdAt: nowIso,
+      createdById: user.id,
+      createdByName: user.name,
+      type: type,
+      quantity: qty,
+      note: note || undefined,
+    },
+    stockSummary: stockData.summary,
+  };
+}
+
+function handleDeleteStockEntry_(user, body) {
+  if (user.role !== 'admin' && user.role !== 'atasan') {
+    return { ok: false, error: 'Akses ditolak.' };
+  }
+  var ss = SpreadsheetApp.getActiveSpreadsheet();
+  var stockSheet = ss.getSheetByName(TABS.STOK);
+  if (!stockSheet || stockSheet.getLastRow() <= 1) {
+    return { ok: false, error: 'Data stok tidak ditemukan.' };
+  }
+  var rows = stockSheet.getDataRange().getValues();
+  for (var i = 1; i < rows.length; i++) {
+    if (String(rows[i][0]) === String(body.id)) {
+      stockSheet.deleteRow(i + 1);
+      appendHistory_(ss, user.name, String(body.id), 'Hapus catatan stok', String(rows[i][5]) + ' psg', 'Dihapus');
+      var stockData = computeStockData_(ss, true);
+      return { ok: true, stockSummary: stockData.summary };
+    }
+  }
+  return { ok: false, error: 'Data stok tidak ditemukan.' };
 }
 
 function handleCreateExpense_(user, body) {

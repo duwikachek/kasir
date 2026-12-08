@@ -143,9 +143,28 @@ export type AppRoute =
   | 'perlu-dicek'
   | 'pengiriman'
   | 'pengeluaran'
+  | 'stok'
   | 'laporan'
   | 'tutup-penjualan'
   | 'admin';
+
+export type StockEntryType = 'masuk' | 'koreksi';
+
+export interface StockEntry {
+  id: string;
+  createdAt: string;
+  createdById: string;
+  createdByName: string;
+  type: StockEntryType;
+  quantity: number;
+  note?: string;
+}
+
+export interface StockSummary {
+  totalIn: number;
+  totalSoldGlobal: number;
+  remainingStock: number;
+}
 
 export interface Expense {
   id: string;

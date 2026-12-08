@@ -28,6 +28,9 @@ import {
   ReportSummary,
   SalesSession,
   ShippingType,
+  StockEntry,
+  StockEntryType,
+  StockSummary,
   Transaction,
   UserAccount,
   UserRole,
@@ -74,6 +77,7 @@ interface PersistedState {
   session: SalesSession;
   transactions: Transaction[];
   expenses?: Expense[];
+  stockEntries?: StockEntry[];
 }
 
 export interface CreateExpenseInput {
@@ -82,6 +86,12 @@ export interface CreateExpenseInput {
   amount: number;
   note?: string;
   proof?: ImageAttachment;
+}
+
+export interface CreateStockInput {
+  type: StockEntryType;
+  quantity: number;
+  note?: string;
 }
 
 interface AppStoreValue {
@@ -96,6 +106,10 @@ interface AppStoreValue {
   totalExpenses: number;
   createExpense: (input: CreateExpenseInput) => Promise<{ ok: boolean; error?: string }>;
   deleteExpense: (id: string) => Promise<{ ok: boolean; error?: string }>;
+  stockEntries: StockEntry[];
+  stockSummary: StockSummary;
+  createStockEntry: (input: CreateStockInput) => Promise<{ ok: boolean; error?: string }>;
+  deleteStockEntry: (id: string) => Promise<{ ok: boolean; error?: string }>;
   summary: ReportSummary;
   route: AppRoute;
   setRoute: (route: AppRoute) => void;
@@ -256,6 +270,8 @@ export const AppStoreProvider: React.FC<{ children: React.ReactNode }> = ({ chil
   const viewSessionIdRef = useRef<string>(viewSessionId);
   const [transactions, setTransactions] = useState<Transaction[]>(initial.transactions);
   const [expenses, setExpenses] = useState<Expense[]>(initial.expenses ?? []);
+  const [stockEntries, setStockEntries] = useState<StockEntry[]>(initial.stockEntries ?? []);
+  const [serverStockSummary, setServerStockSummary] = useState<StockSummary | null>(null);
   const [route, setRoute] = useState<AppRoute>('input');
   const [toasts, setToasts] = useState<ToastMessage[]>([]);
   const [isSyncingState, setIsSyncing] = useState(false);
@@ -291,12 +307,13 @@ export const AppStoreProvider: React.FC<{ children: React.ReactNode }> = ({ chil
         session,
         transactions,
         expenses,
+        stockEntries,
       };
       localStorage.setItem(STORAGE_KEY, JSON.stringify(payload));
     } catch {
       // ignore quota exceeded
     }
-  }, [currentUserId, expenses, failedAttempts, isLiveBackend, session, transactions]);
+  }, [currentUserId, expenses, failedAttempts, isLiveBackend, session, stockEntries, transactions]);
 
   useEffect(() => {
     if (!isLiveBackend || !liveUser) return;
@@ -386,6 +403,12 @@ export const AppStoreProvider: React.FC<{ children: React.ReactNode }> = ({ chil
         if (Array.isArray(res.expenses)) {
           setExpenses(res.expenses);
         }
+        if (res.stockSummary) {
+          setServerStockSummary(res.stockSummary);
+        }
+        if (Array.isArray(res.stockEntries)) {
+          setStockEntries(res.stockEntries);
+        }
       } catch {
         setIsSyncing(false);
       }
@@ -455,6 +478,9 @@ export const AppStoreProvider: React.FC<{ children: React.ReactNode }> = ({ chil
           if (boot.transactions) setTransactions(boot.transactions);
           if (Array.isArray(boot.expenses)) setExpenses(boot.expenses);
           else setExpenses([]);
+          if (boot.stockSummary) setServerStockSummary(boot.stockSummary);
+          if (Array.isArray(boot.stockEntries)) setStockEntries(boot.stockEntries);
+          else setStockEntries([]);
         }
         setRoute(res.user.role === 'atasan' ? 'laporan' : 'input');
         pushToast('success', `Selamat datang, ${res.user.name} (Google Sheets)`);
@@ -503,6 +529,8 @@ export const AppStoreProvider: React.FC<{ children: React.ReactNode }> = ({ chil
     setLiveUser(null);
     setCurrentUserId(null);
     setExpenses([]);
+    setStockEntries([]);
+    setServerStockSummary(null);
     saveLiveCache(null);
     setRoute('input');
   }, []);
@@ -744,6 +772,15 @@ export const AppStoreProvider: React.FC<{ children: React.ReactNode }> = ({ chil
       };
 
       setTransactions((prev) => [newTrx, ...prev]);
+      setServerStockSummary((prev) =>
+        prev
+          ? {
+              ...prev,
+              totalSoldGlobal: prev.totalSoldGlobal + newTrx.pairCount,
+              remainingStock: prev.remainingStock - newTrx.pairCount,
+            }
+          : prev
+      );
 
       if (!isLiveBackend || !authToken) {
         pushToast('success', `${newTrx.buyerName} tersimpan. OCR membaca di latar belakang.`);
@@ -1479,6 +1516,108 @@ export const AppStoreProvider: React.FC<{ children: React.ReactNode }> = ({ chil
     [authToken, currentUser?.role, gasUrl, isLiveBackend, pushToast]
   );
 
+  const stockSummary = useMemo<StockSummary>(() => {
+    if (isLiveBackend && serverStockSummary) {
+      return serverStockSummary;
+    }
+    const totalIn = stockEntries.reduce((sum, e) => sum + (Number(e.quantity) || 0), 0);
+    const totalSoldGlobal = transactions
+      .filter((t) => t.dataStatus !== 'Dibatalkan')
+      .reduce((sum, t) => sum + (Number(t.pairCount) || 1), 0);
+    return {
+      totalIn,
+      totalSoldGlobal,
+      remainingStock: totalIn - totalSoldGlobal,
+    };
+  }, [isLiveBackend, serverStockSummary, stockEntries, transactions]);
+
+  const createStockEntry = useCallback(
+    async (input: CreateStockInput): Promise<{ ok: boolean; error?: string }> => {
+      if (currentUser?.role !== 'admin' && currentUser?.role !== 'atasan') {
+        return { ok: false, error: 'Akses ditolak. Hanya Admin & Atasan yang dapat mengelola stok.' };
+      }
+      const rawQty = Number(input.quantity || 0);
+      const qty = input.type === 'masuk' ? Math.abs(rawQty) : rawQty;
+      if (!qty || Number.isNaN(qty)) {
+        return { ok: false, error: 'Jumlah stok harus diisi (tidak boleh 0).' };
+      }
+
+      if (isLiveBackend && authToken) {
+        try {
+          setIsSyncing(true);
+          const res = await callGasApi<{
+            ok: boolean;
+            entry?: StockEntry;
+            stockSummary?: StockSummary;
+            error?: string;
+          }>(gasUrl, {
+            action: 'createStockEntry',
+            token: authToken,
+            type: input.type,
+            quantity: qty,
+            note: input.note?.trim() ?? '',
+          });
+          setIsSyncing(false);
+          if (!res.ok || !res.entry) {
+            return { ok: false, error: res.error ?? 'Gagal menyimpan catatan stok.' };
+          }
+          setStockEntries((prev) => [res.entry!, ...prev]);
+          if (res.stockSummary) setServerStockSummary(res.stockSummary);
+          pushToast('success', `Stok ${input.type === 'masuk' ? 'masuk' : 'koreksi'} (${qty > 0 ? `+${qty}` : qty} psg) tersimpan.`);
+          return { ok: true };
+        } catch (err) {
+          setIsSyncing(false);
+          return { ok: false, error: err instanceof Error ? err.message : 'Koneksi gagal.' };
+        }
+      }
+
+      const newEntry: StockEntry = {
+        id: `STK-${Date.now()}`,
+        createdAt: new Date().toISOString(),
+        createdById: currentUser.id,
+        createdByName: currentUser.name,
+        type: input.type,
+        quantity: qty,
+        note: input.note?.trim() || undefined,
+      };
+      setStockEntries((prev) => [newEntry, ...prev]);
+      pushToast('success', `Stok ${input.type === 'masuk' ? 'masuk' : 'koreksi'} (${qty > 0 ? `+${qty}` : qty} psg) tersimpan.`);
+      return { ok: true };
+    },
+    [authToken, currentUser, gasUrl, isLiveBackend, pushToast]
+  );
+
+  const deleteStockEntry = useCallback(
+    async (id: string): Promise<{ ok: boolean; error?: string }> => {
+      if (currentUser?.role !== 'admin' && currentUser?.role !== 'atasan') {
+        return { ok: false, error: 'Akses ditolak.' };
+      }
+      if (isLiveBackend && authToken) {
+        try {
+          setIsSyncing(true);
+          const res = await callGasApi<{ ok: boolean; stockSummary?: StockSummary; error?: string }>(
+            gasUrl,
+            {
+              action: 'deleteStockEntry',
+              token: authToken,
+              id,
+            }
+          );
+          setIsSyncing(false);
+          if (!res.ok) return { ok: false, error: res.error ?? 'Gagal menghapus catatan stok.' };
+          if (res.stockSummary) setServerStockSummary(res.stockSummary);
+        } catch (err) {
+          setIsSyncing(false);
+          return { ok: false, error: err instanceof Error ? err.message : 'Koneksi gagal.' };
+        }
+      }
+      setStockEntries((prev) => prev.filter((s) => s.id !== id));
+      pushToast('info', 'Catatan stok dihapus.');
+      return { ok: true };
+    },
+    [authToken, currentUser?.role, gasUrl, isLiveBackend, pushToast]
+  );
+
   const visibleTransactions = useMemo(() => {
     if (isLiveBackend || viewSessionId === 'ALL') return transactions;
     return transactions.filter((t) => t.sessionId === viewSessionId);
@@ -1974,6 +2113,10 @@ export const AppStoreProvider: React.FC<{ children: React.ReactNode }> = ({ chil
     totalExpenses,
     createExpense,
     deleteExpense,
+    stockEntries: currentUser?.role === 'admin' || currentUser?.role === 'atasan' ? stockEntries : [],
+    stockSummary,
+    createStockEntry,
+    deleteStockEntry,
     summary,
     route,
     setRoute,
